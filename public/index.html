@@ -4,248 +4,684 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HSK Trading Desk</title>
+<meta name="description" content="An AI trading desk on HashKey Chain. Watch every decision, see why it was made, and suggest a trade.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0d1117; --panel: #151b23; --line: #262f3b; --text: #e6edf3; --muted: #8b97a6;
-    --green: #3fb950; --red: #f85149; --amber: #d29922; --blue: #58a6ff; --violet: #bc8cff;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color-scheme: dark;
+    --bg: #0a0d12; --panel: #11161e; --panel2: #161d27; --line: #222b37; --line2: #2e3a4a;
+    --text: #e8edf3; --muted: #8b97a7; --faint: #5f6b7b;
+    --green: #34d399; --green-bg: #0e2a20; --red: #f87171; --red-bg: #2c1416;
+    --amber: #fbbf24; --amber-bg: #2a200e; --blue: #60a5fa; --blue-bg: #0e1e34; --violet: #a78bfa; --violet-bg: #1c1734;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --r: 14px;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--line); }
-  h1 { font-size: 17px; margin: 0; }
-  .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; margin-left: 6px; }
-  .tag.live { color: var(--green); border-color: #23863655; }
-  .tag.warn { color: var(--amber); border-color: #d2992255; }
-  .tag.bad { color: var(--red); border-color: #f8514955; }
-  #kill { background: #3d1418; color: #ffb3ad; border: 1px solid #f8514988; padding: 8px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
-  #kill:hover { background: #5a1b21; }
-  main { display: grid; gap: 14px; padding: 14px 20px 30px; grid-template-columns: repeat(12, 1fr); }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
-  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
-  .span3 { grid-column: span 3; } .span4 { grid-column: span 4; } .span5 { grid-column: span 5; } .span6 { grid-column: span 6; } .span7 { grid-column: span 7; } .span8 { grid-column: span 8; } .span12 { grid-column: span 12; }
-  .big { font: 600 24px var(--mono); }
-  .sub { color: var(--muted); font-size: 12px; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); }
+  body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 420px; pointer-events: none; z-index: -1;
+    background: radial-gradient(900px 300px at 15% -60px, #1d3a5c55, transparent 70%), radial-gradient(700px 260px at 90% -80px, #2a1f5a44, transparent 70%); }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button { font: inherit; color: inherit; }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--muted); }
   .pos { color: var(--green); } .neg { color: var(--red); }
-  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12.5px; }
-  th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--line); }
-  td { padding: 5px 6px; border-bottom: 1px solid #1d242e; white-space: nowrap; }
-  td.r, th.r { text-align: right; }
-  .scroll { overflow: auto; max-height: 360px; }
-  .feed { display: flex; flex-direction: column; gap: 8px; max-height: 470px; overflow: auto; }
-  .ev { border-left: 3px solid var(--line); padding: 4px 10px; font-size: 13px; }
-  .ev .who { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
-  .ev.proposal { border-color: var(--blue); } .ev.proposal .who { color: var(--blue); }
-  .ev.review { border-color: var(--violet); } .ev.review .who { color: var(--violet); }
-  .ev.blocked { border-color: var(--amber); } .ev.blocked .who { color: var(--amber); }
-  .ev.order, .ev.fill { border-color: var(--green); } .ev.order .who, .ev.fill .who { color: var(--green); }
-  .ev.error { border-color: var(--red); } .ev.error .who { color: var(--red); }
-  .ev.note .who { color: var(--muted); }
-  .ev time { color: var(--muted); font-size: 11px; margin-left: 6px; font-family: var(--mono); }
-  .chatlog { height: 260px; overflow: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; font-size: 13px; }
-  .msg { padding: 6px 10px; border-radius: 8px; max-width: 92%; white-space: pre-wrap; }
-  .msg.user { align-self: flex-end; background: #1f3a5f; }
-  .msg.desk { align-self: flex-start; background: #1c232d; font-family: var(--mono); font-size: 12.5px; }
+
+  /* header */
+  header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px); background: #0a0d12cc; border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1400px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 20px; }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; flex: none; display: grid; place-items: center; background: linear-gradient(135deg, #2563eb, #7c3aed); font: 700 13px var(--mono); }
+  h1 { font-size: 16px; margin: 0; font-weight: 650; white-space: nowrap; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line2); color: var(--muted); font-size: 12px; white-space: nowrap; background: var(--panel); }
+  .pill:empty { display: none; }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+  .pill.ok { color: var(--green); border-color: #34d39940; } .pill.ok .dot { background: var(--green); box-shadow: 0 0 0 0 #34d39980; animation: pulse 2s infinite; }
+  .pill.warn { color: var(--amber); border-color: #fbbf2440; } .pill.warn .dot { background: var(--amber); }
+  .pill.bad { color: var(--red); border-color: #f8717140; } .pill.bad .dot { background: var(--red); }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 #34d39970; } 70% { box-shadow: 0 0 0 6px #34d39900; } 100% { box-shadow: 0 0 0 0 #34d39900; } }
+  .actions { display: flex; gap: 8px; align-items: center; }
+  .btn { border: 1px solid var(--line2); background: var(--panel2); border-radius: 9px; padding: 7px 12px; cursor: pointer; font-size: 13px; font-weight: 500; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.kill { background: var(--red-bg); color: #fecaca; border-color: #f8717166; font-weight: 600; }
+  .btn.kill:hover { background: #45191c; }
+  .btn.kill.on { background: var(--red); color: #1a0505; }
+
+  /* layout */
+  main { max-width: 1400px; margin: 0 auto; display: grid; gap: 14px; padding: 16px 20px 24px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; min-width: 0; }
+  .s3 { grid-column: span 3; } .s4 { grid-column: span 4; } .s5 { grid-column: span 5; } .s6 { grid-column: span 6; } .s7 { grid-column: span 7; } .s8 { grid-column: span 8; } .s12 { grid-column: span 12; }
+  .ch { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+  h2 { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text); margin: 0; }
+  .ch .note { font-size: 12px; color: var(--muted); }
+
+  /* info tooltips */
+  .i { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line2); background: transparent; color: var(--muted);
+       font: 600 10px/1 var(--sans); font-style: italic; cursor: help; padding: 0; flex: none; vertical-align: middle; }
+  .i:hover, .i:focus-visible { color: var(--text); border-color: var(--muted); outline: none; }
+  #tip { position: fixed; z-index: 100; max-width: 300px; padding: 9px 11px; border-radius: 9px; background: #1e2733; border: 1px solid var(--line2); color: var(--text);
+         font-size: 12.5px; line-height: 1.45; box-shadow: 0 10px 30px #0008; pointer-events: none; opacity: 0; transform: translateY(3px); transition: opacity .12s, transform .12s; white-space: pre-line; }
+  #tip.on { opacity: 1; transform: none; }
+
+  /* intro */
+  .intro { position: relative; padding: 18px 18px 16px; background: linear-gradient(135deg, #111a26, #14132a); }
+  .intro h2 { font-size: 15px; }
+  .intro p { margin: 6px 0 14px; color: var(--muted); max-width: 820px; }
+  .intro .close { position: absolute; top: 12px; right: 12px; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 4px 8px; border-radius: 6px; }
+  .intro .close:hover { background: var(--panel2); color: var(--text); }
+  .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; counter-reset: s; }
+  .step { position: relative; background: #0c1219aa; border: 1px solid var(--line); border-radius: 11px; padding: 11px 12px; }
+  .step b { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .step b::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; font: 600 11px var(--mono); background: var(--c-bg); color: var(--c); }
+  .step span { display: block; color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  .step:not(:last-child)::after { content: "→"; position: absolute; right: -9px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 13px; }
+  .c-blue { --c: var(--blue); --c-bg: var(--blue-bg); } .c-violet { --c: var(--violet); --c-bg: var(--violet-bg); } .c-amber { --c: var(--amber); --c-bg: var(--amber-bg); } .c-green { --c: var(--green); --c-bg: var(--green-bg); }
+
+  /* KPIs */
+  .kpi .label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+  .kpi .val { font: 600 26px/1.2 var(--mono); margin: 8px 0 4px; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi .val small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 4px; letter-spacing: 0; }
+  .kpi .foot { color: var(--muted); font-size: 12px; }
+  .meter { height: 5px; border-radius: 99px; background: var(--panel2); overflow: hidden; margin-top: 8px; }
+  .meter > i { display: block; height: 100%; border-radius: 99px; background: var(--green); transition: width .4s; }
+
+  /* chart */
+  .eqcard { display: flex; flex-direction: column; }
+  .chart { position: relative; flex: 1; min-height: 210px; margin-left: 56px; }
+  .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .chart .ylab { position: absolute; left: -56px; width: 50px; text-align: right; font: 11px var(--mono); color: var(--faint); transform: translateY(-50%); }
+  .xlabs { display: flex; justify-content: space-between; margin: 6px 0 0 56px; font: 11px var(--mono); color: var(--faint); }
+  .chart .hdot { position: absolute; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--bg); transform: translate(-50%, -50%); display: none; pointer-events: none; }
+  .chart .hline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line2); display: none; pointer-events: none; }
+  .chart .hlabel { position: absolute; top: -4px; transform: translateX(-50%); background: #1e2733; border: 1px solid var(--line2); border-radius: 7px; padding: 3px 8px; font: 11.5px var(--mono); white-space: nowrap; display: none; pointer-events: none; }
+  .empty { display: grid; place-items: center; height: 100%; color: var(--faint); font-size: 13px; text-align: center; }
+
+  /* side panel */
+  .wallet { border: 1px solid var(--line); background: var(--panel2); border-radius: 11px; padding: 11px 12px; margin-bottom: 14px; font-size: 13px; }
+  .wallet.low { border-color: #fbbf2466; background: var(--amber-bg); }
+  .wallet .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .wallet code { font: 11.5px var(--mono); word-break: break-all; color: var(--muted); }
+  .limits { display: flex; flex-direction: column; }
+  .lim { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 7px 0; border-bottom: 1px solid #1a212b; font-size: 13px; }
+  .lim:last-child { border-bottom: 0; }
+  .lim .k { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .lim .v { font-family: var(--mono); font-size: 12.5px; text-align: right; }
+  .lim .v small { color: var(--faint); }
+  .lim .meter { grid-column: 1 / -1; height: 3px; margin-top: 3px; }
+  .lim .meter > i { background: var(--blue); }
+  .level { display: inline-block; padding: 1px 8px; border-radius: 99px; font: 600 11.5px var(--sans); text-transform: capitalize; }
+  .level.low { background: var(--green-bg); color: var(--green); } .level.medium { background: var(--amber-bg); color: var(--amber); } .level.high { background: var(--red-bg); color: var(--red); }
+
+  /* markets */
+  .mkts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .mkt { border: 1px solid var(--line); border-radius: 12px; padding: 14px; background: var(--panel2); }
+  .mkt-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .mkt-h b { font-size: 14px; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 500; border: 1px solid var(--line2); color: var(--muted); white-space: nowrap; }
+  .badge.on { color: var(--green); border-color: #34d39944; background: var(--green-bg); }
+  .mkt-p { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 2px; }
+  .mkt-p .px { font: 600 22px var(--mono); letter-spacing: -.02em; }
+  .spark { width: 100%; height: 54px; display: block; margin: 6px 0 10px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+  .stat .k { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
+  .stat .v { font: 500 13px var(--mono); margin-top: 1px; }
+
+  /* rounds */
+  .rounds { display: flex; flex-direction: column; gap: 10px; max-height: 620px; overflow: auto; padding-right: 4px; }
+  .round { flex: none; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); overflow: hidden; }
+  .round-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  .round-h .t { font: 12px var(--mono); color: var(--muted); }
+  .out { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; padding: 2px 9px; border-radius: 99px; }
+  .out.hold { background: #1d2530; color: var(--muted); } .out.trade { background: var(--green-bg); color: var(--green); }
+  .out.blocked { background: var(--amber-bg); color: var(--amber); } .out.veto { background: var(--violet-bg); color: var(--violet); }
+  .out.error { background: var(--red-bg); color: var(--red); } .out.pending { background: var(--blue-bg); color: var(--blue); }
+  .seat { display: grid; grid-template-columns: 4px 1fr; gap: 10px; padding: 9px 12px; }
+  .seat + .seat { border-top: 1px dashed #222b37; }
+  .seat::before { content: ""; border-radius: 4px; background: var(--c); opacity: .9; }
+  .seat .who { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--c); }
+  .seat .what { font-weight: 600; margin-top: 2px; }
+  .seat .why { color: #c2cbd6; font-size: 13px; margin-top: 2px; }
+  .seat .meta { color: var(--faint); font-size: 11.5px; margin-top: 3px; font-family: var(--mono); }
+  .c-muted { --c: var(--faint); } .c-red { --c: var(--red); }
+
+  /* chat */
+  .chatlog { height: 330px; overflow: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; padding: 2px; }
+  .msg { padding: 8px 12px; border-radius: 12px; max-width: 90%; white-space: pre-wrap; word-wrap: break-word; font-size: 13px; }
+  .msg.user { align-self: flex-end; background: #1d3b66; border-bottom-right-radius: 4px; }
+  .msg.desk { align-self: flex-start; background: var(--panel2); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .msg.wait { color: var(--muted); font-style: italic; }
+  .chat-empty { margin: auto; text-align: center; color: var(--faint); font-size: 13px; max-width: 300px; }
   form { display: flex; gap: 8px; }
-  input { flex: 1; min-width: 0; background: #0d1117; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 9px 10px; font: inherit; }
-  button.send { background: #238636; border: 0; color: #fff; border-radius: 8px; padding: 0 14px; font-weight: 600; cursor: pointer; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .chip { background: #1c232d; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 3px 9px; font-size: 12px; cursor: pointer; }
-  .chip:hover { color: var(--text); }
-  svg { width: 100%; height: 150px; display: block; }
-  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12.5px; }
-  .kv span:nth-child(odd) { color: var(--muted); }
-  .kv span:nth-child(even) { font-family: var(--mono); text-align: right; }
-  a { color: var(--blue); }
-  .fund { border: 1px solid #d2992266; background: #2b2111; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
-  .fund code { font-family: var(--mono); font-size: 12px; word-break: break-all; }
-  @media (max-width: 1100px) { .span3, .span4, .span5 { grid-column: span 6; } .span7, .span8 { grid-column: span 12; } }
-  @media (max-width: 700px) { main { padding: 12px 16px; gap: 10px; } .span3, .span4, .span5, .span6, .span7, .span8 { grid-column: span 12; } header { padding: 12px 16px; } }
+  input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line2); color: var(--text); border-radius: 10px; padding: 10px 12px; font: inherit; }
+  input:focus { outline: none; border-color: var(--blue); }
+  .send { background: #2563eb; border: 0; color: #fff; border-radius: 10px; padding: 0 16px; font-weight: 600; cursor: pointer; }
+  .send:disabled { opacity: .5; cursor: default; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { background: transparent; border: 1px solid var(--line2); color: var(--muted); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+  .chip:hover { color: var(--text); border-color: var(--muted); }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 10px; }
+
+  /* tables */
+  .scroll { overflow: auto; max-height: 340px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; position: sticky; top: 0; background: var(--panel); }
+  td { padding: 8px; border-bottom: 1px solid #1a212b; white-space: nowrap; font-family: var(--mono); }
+  td.r, th.r { text-align: right; }
+  td.none { font-family: var(--sans); color: var(--faint); text-align: center; padding: 22px 8px; white-space: normal; }
+  .side { display: inline-block; padding: 1px 8px; border-radius: 99px; font: 600 11px var(--sans); text-transform: uppercase; }
+  .side.buy { background: var(--green-bg); color: var(--green); } .side.sell { background: var(--red-bg); color: var(--red); }
+
+  footer { max-width: 1400px; margin: 0 auto; padding: 4px 20px 32px; color: var(--faint); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+  footer .link { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; text-decoration: underline; }
+
+  @media (max-width: 1100px) { .s3 { grid-column: span 6; } .s4, .s5, .s7, .s8 { grid-column: span 12; } .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .step:nth-child(2)::after { display: none; } }
+  @media (max-width: 700px) {
+    .bar { padding: 10px 16px; } main { padding: 12px 16px 20px; gap: 10px; } footer { padding: 4px 16px 28px; }
+    .s3, .s6 { grid-column: span 12; } .steps { grid-template-columns: 1fr; } .step::after { display: none; }
+    .kpi .val { font-size: 22px; } .chart { height: 170px; } .chatlog { height: 280px; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <div>
-    <h1 id="team">HSK Trading Desk</h1>
-    <div class="sub"><span id="mode" class="tag">paper</span><span id="status" class="tag">loading</span><span id="llm" class="tag"></span><span id="wallet" class="tag" style="display:none"></span><span id="role" class="tag"></span></div>
+  <div class="bar">
+    <div class="brand">
+      <div class="logo">HSK</div>
+      <div style="min-width:0">
+        <h1 id="team">HSK Trading Desk</h1>
+        <div class="pills">
+          <span id="status" class="pill"><span class="dot"></span><span id="statusText">Connecting</span></span>
+          <span id="mode" class="pill"></span>
+          <span id="next" class="pill" style="display:none"></span>
+          <span id="llm" class="pill"></span>
+          <span id="role" class="pill"></span>
+        </div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="howBtn" type="button">How it works</button>
+      <button class="btn kill" id="kill" type="button" style="display:none" data-tip="Stops every order, including stop-loss exits. Stays on after a restart. Send 'unkill' in chat to turn it off.">Kill switch</button>
+    </div>
   </div>
-  <button id="kill" style="display:none" title="Stops every order, including exits. Survives a restart.">Kill switch</button>
 </header>
+
 <main>
-  <section class="card span3"><h2>Equity</h2><div class="big" id="equity">-</div><div class="sub" id="cash">-</div></section>
-  <section class="card span3"><h2>P&amp;L today</h2><div class="big" id="day">-</div><div class="sub" id="daylimit">-</div></section>
-  <section class="card span3"><h2>P&amp;L total</h2><div class="big" id="total">-</div><div class="sub" id="split">-</div></section>
-  <section class="card span3"><h2>Trades</h2><div class="big" id="ntrades">-</div><div class="sub" id="journal">-</div></section>
-
-  <section class="card span8">
-    <h2>Equity over time</h2>
-    <svg id="eqchart" viewBox="0 0 800 150" preserveAspectRatio="none"></svg>
-    <h2 style="margin-top:14px">Markets (HSKSwap pool vs Gate.io reference)</h2>
-    <div class="scroll"><table id="markets"><thead><tr><th>Market</th><th class="r">Pool</th><th class="r">Reference</th><th class="r">Spread bps</th><th class="r">RSI</th><th class="r">EMA 8/21</th><th class="r">Vol %</th><th class="r">Depth</th><th>Target</th></tr></thead><tbody></tbody></table></div>
-  </section>
-  <section class="card span4">
-    <div id="fund" class="fund" style="display:none"></div>
-    <h2>Limits (owner can lower; .env ceilings cap)</h2>
-    <div class="kv" id="limits"></div>
+  <section class="card s12 intro" id="intro" style="display:none">
+    <button class="close" id="introClose" type="button" aria-label="Hide this explanation">×</button>
+    <h2>How this desk decides</h2>
+    <p id="introText">Every round, four seats look at the market in turn. A trade only happens if all four agree. Each step is shown below in "Desk rounds", with the reason in plain words.</p>
+    <div class="steps">
+      <div class="step c-blue"><b>Analyst</b><span>An AI model reads pool prices and indicators, then proposes buy, sell or hold with a size and a reason.</span></div>
+      <div class="step c-violet"><b>Risk officer</b><span>A second AI model checks the idea. It can approve it, shrink the size, or veto it.</span></div>
+      <div class="step c-amber"><b>Risk engine</b><span>Fixed rules in code: trade size, cooldowns, daily loss, slippage, pool depth. No model or chat message can override them.</span></div>
+      <div class="step c-green"><b>Executor</b><span>Gets a quote from HSKSwap, sets a minimum output, and sends the swap from the desk wallet.</span></div>
+    </div>
   </section>
 
-  <section class="card span7">
-    <h2>Desk debate (live)</h2>
-    <div class="feed" id="feed"></div>
+  <section class="card s3 kpi">
+    <div class="label">Equity <button class="i" type="button" data-tip="Cash plus the current value of every open position.">i</button></div>
+    <div class="val" id="equity">-</div>
+    <div class="foot" id="equityFoot">-</div>
   </section>
-  <section class="card span5">
-    <h2>Talk to the desk (English / 한국어)</h2>
-    <p class="sub" id="chathint" style="margin:0 0 8px">Ask anything about its trades, or suggest one (for example <b>buy SWA 0.005</b>). Your suggestion trades only if the risk officer and every risk rule approve it.</p>
-    <div class="chatlog" id="chatlog"></div>
-    <form id="chatform"><input id="chatin" autocomplete="off" placeholder="Ask: why did you buy?  /  왜 샀어?  /  buy SWA 0.005"><button class="send">Send</button></form>
+  <section class="card s3 kpi">
+    <div class="label">Today <button class="i" type="button" id="dayTip" data-tip="Profit or loss since the start of the trading day. If the loss reaches the daily loss stop, the desk pauses until the next day.">i</button></div>
+    <div class="val" id="day">-</div>
+    <div class="foot" id="dayFoot">-</div>
+    <div class="meter" data-tip="How much of today's loss allowance is used."><i id="dayMeter" style="width:0"></i></div>
+  </section>
+  <section class="card s3 kpi">
+    <div class="label">Total profit / loss <button class="i" type="button" data-tip="Realized: profit or loss locked in by closed trades.&#10;Unrealized: what open positions would make or lose if sold at the current pool price.">i</button></div>
+    <div class="val" id="total">-</div>
+    <div class="foot" id="totalFoot">-</div>
+  </section>
+  <section class="card s3 kpi">
+    <div class="label">Trades <button class="i" type="button" data-tip="Number of swaps the desk has completed. Every decision, including holds and blocked trades, is also written to a tamper-evident journal: each entry contains the hash of the one before it, so changing any past entry breaks the chain.">i</button></div>
+    <div class="val" id="ntrades">-</div>
+    <div class="foot" id="tradesFoot">-</div>
+  </section>
+
+  <section class="card s8 eqcard">
+    <div class="ch"><h2>Equity over time <button class="i" type="button" data-tip="Total value of the desk, sampled every few seconds. The dashed line is the starting value: above it is profit, below it is loss. Hover the chart to read any point.">i</button></h2><span class="note" id="eqNote"></span></div>
+    <div class="chart" id="eqbox">
+      <svg id="eqchart" viewBox="0 0 800 210" preserveAspectRatio="none"></svg>
+      <div class="ylab" id="eqHi" style="top:0"></div><div class="ylab" id="eqLo" style="top:100%"></div>
+      <div class="hline" id="hline"></div><div class="hdot" id="hdot"></div><div class="hlabel" id="hlabel"></div>
+    </div>
+    <div class="xlabs"><span id="eqT0"></span><span id="eqT1"></span></div>
+  </section>
+
+  <section class="card s4">
+    <div id="wallet" class="wallet" style="display:none"></div>
+    <div class="ch"><h2>Risk limits <button class="i" type="button" data-tip="Rules the risk engine enforces on every trade. The owner can tighten them from chat. The second number is the hard ceiling set in the server config, which chat cannot raise.">i</button></h2><span class="note" id="limNote"></span></div>
+    <div class="limits" id="limits"></div>
+  </section>
+
+  <section class="card s12">
+    <div class="ch"><h2>Markets <button class="i" type="button" data-tip="Pools on HSKSwap that the desk watches. Prices update every poll. Where available, the price is compared with Gate.io to spot gaps.">i</button></h2><span class="note" id="mktNote"></span></div>
+    <div class="mkts" id="markets"></div>
+  </section>
+
+  <section class="card s7">
+    <div class="ch"><h2>Desk rounds <button class="i" type="button" data-tip="Each card is one decision round, newest first. It shows what each seat said and how the round ended: a trade, a hold, a veto, or a block by a risk rule.">i</button></h2><span class="note" id="roundNote"></span></div>
+    <div class="rounds" id="rounds"></div>
+  </section>
+
+  <section class="card s5">
+    <div class="ch"><h2>Talk to the desk <button class="i" type="button" data-tip="Ask why it made a trade, check positions, or suggest a trade. English and Korean both work.">i</button></h2><span class="note">English / 한국어</span></div>
+    <p class="hint" id="chathint">Ask about its trades, or suggest one.</p>
+    <div class="chatlog" id="chatlog"><div class="chat-empty" id="chatEmpty">Try a question below, or type <b>help</b> to see every command.</div></div>
+    <form id="chatform"><input id="chatin" autocomplete="off" maxlength="300" placeholder="Why did you buy?" aria-label="Message to the desk"><button class="send" id="sendBtn">Send</button></form>
     <div class="chips" id="chips"></div>
   </section>
 
-  <section class="card span6">
-    <h2>Positions</h2>
-    <div class="scroll"><table id="positions"><thead><tr><th>Asset</th><th class="r">Qty</th><th class="r">Avg cost</th><th class="r">Mark</th><th class="r">Value</th><th class="r">Unrealized</th></tr></thead><tbody></tbody></table></div>
+  <section class="card s6">
+    <div class="ch"><h2>Open positions <button class="i" type="button" data-tip="Assets the desk holds right now.&#10;Avg cost: the average price paid.&#10;Mark: the current pool price.&#10;Unrealized: gain or loss if sold now.">i</button></h2></div>
+    <div class="scroll"><table id="positions"><thead><tr><th>Asset</th><th class="r">Amount</th><th class="r">Avg cost</th><th class="r">Mark</th><th class="r">Value</th><th class="r">Unrealized</th></tr></thead><tbody></tbody></table></div>
   </section>
-  <section class="card span6">
-    <h2>Trade log</h2>
-    <div class="scroll"><table id="fills"><thead><tr><th>Time</th><th>Side</th><th>Asset</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Value</th><th>Tx</th></tr></thead><tbody></tbody></table></div>
+  <section class="card s6">
+    <div class="ch"><h2>Trade history <button class="i" type="button" data-tip="Every completed swap, newest first. On testnet and mainnet, the Tx link opens the transaction on the HashKey Chain explorer.">i</button></h2></div>
+    <div class="scroll"><table id="fills"><thead><tr><th>Time</th><th>Side</th><th>Asset</th><th class="r">Amount</th><th class="r">Price</th><th class="r">Value</th><th>Tx</th></tr></thead><tbody></tbody></table></div>
   </section>
 </main>
+
+<footer>
+  <span>Pool prices from HSKSwap. Reference prices from Gate.io.</span>
+  <span id="journalFoot"></span>
+  <button class="link" id="ownerBtn" type="button" style="display:none">Owner sign in</button>
+</footer>
+<div id="tip" role="tooltip"></div>
+
 <script>
-const token = new URLSearchParams(location.search).get("token") || "";
+const params = new URLSearchParams(location.search);
+const token = params.get("token") || "";
 const withToken = (u) => token ? u + (u.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token) : u;
 const headers = token ? { Authorization: "Bearer " + token, "Content-Type": "application/json" } : { "Content-Type": "application/json" };
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const num = (n, d = 2) => n === undefined || n === null || !isFinite(n) ? "-" : (Math.abs(n) >= 1000 ? n.toLocaleString(undefined, { maximumFractionDigits: 0 }) : n.toFixed(d));
-const sig = (n, p = 5) => n === undefined || n === null || !isFinite(n) ? "-" : Number(n.toPrecision(p)).toString();
-const pnl = (n) => `<span class="${n >= 0 ? "pos" : "neg"}">${n >= 0 ? "+" : ""}${num(n)}</span>`;
-const hhmm = (ts) => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-let state = null;
-let lastRole = null;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ok = (n) => n !== undefined && n !== null && isFinite(n);
 
+/* Numbers: testnet balances are tiny (0.0797 WHSK), so precision follows magnitude. */
+function fmt(n) {
+  if (!ok(n)) return "-";
+  const a = Math.abs(n);
+  if (a === 0) return "0";
+  if (a >= 1000) return n.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  if (a >= 1) return n.toFixed(2);
+  if (a >= 0.01) return n.toFixed(4);
+  return Number(n.toPrecision(3)).toString();
+}
+const sig = (n, p = 5) => ok(n) ? Number(n.toPrecision(p)).toString() : "-";
+const signed = (n) => !ok(n) ? "-" : (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n));
+const cls = (n) => !ok(n) || n === 0 ? "" : n > 0 ? "pos" : "neg";
+const pct = (n, d = 2) => !ok(n) ? "-" : (n > 0 ? "+" : "") + n.toFixed(d) + "%";
+const hhmm = (ts) => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const ago = (ts) => { const s = Math.max(0, Math.round((Date.now() - ts) / 1000)); return s < 60 ? s + "s ago" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; };
+const tip = (t) => `<button class="i" type="button" data-tip="${esc(t)}">i</button>`;
+/* "openrouter:google/gemma-4-31b-it:free" -> "gemma-4-31b-it"; "openrouter:openrouter/free" -> "auto-router" */
+const shortModel = (m) => {
+  const s = String(m || "").replace(/^[a-z]+:/, "");
+  if (s === "openrouter/free") return "auto-router";
+  return s.replace(/^.*\//, "").replace(/:free$/, "");
+};
+
+let state = null, events = [], lastRole = null, chartPts = [];
+
+/* ---------- tooltips ---------- */
+const tipEl = $("tip");
+let tipFor = null;
+function showTip(el) {
+  const t = el.getAttribute("data-tip");
+  if (!t) return;
+  tipEl.textContent = t; tipEl.classList.add("on"); tipFor = el;
+  const r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  const x = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8));
+  let y = r.top - h - 8; if (y < 8) y = r.bottom + 8;
+  tipEl.style.left = x + "px"; tipEl.style.top = y + "px";
+}
+function hideTip() { tipEl.classList.remove("on"); tipFor = null; }
+document.addEventListener("mouseover", (e) => { const el = e.target.closest("[data-tip]"); if (el) { if (el !== tipFor) showTip(el); } else if (tipFor) hideTip(); });
+document.addEventListener("focusin", (e) => { const el = e.target.closest("[data-tip]"); if (el) showTip(el); });
+document.addEventListener("focusout", hideTip);
+document.addEventListener("click", (e) => { const el = e.target.closest(".i[data-tip]"); if (el) { e.preventDefault(); tipFor === el && tipEl.classList.contains("on") ? hideTip() : showTip(el); } });
+addEventListener("scroll", hideTip, true);
+
+/* ---------- intro ---------- */
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+function setIntro(show) { $("intro").style.display = show ? "" : "none"; store.set("introHidden", show ? "" : "1"); }
+if (!store.get("introHidden")) $("intro").style.display = "";
+$("introClose").onclick = () => setIntro(false);
+$("howBtn").onclick = () => { setIntro($("intro").style.display === "none"); if ($("intro").style.display !== "none") $("intro").scrollIntoView({ behavior: "smooth", block: "start" }); };
+
+/* ---------- main render ---------- */
 function render(s) {
   state = s;
-  const p = s.portfolio, cur = p.quoteSymbol, st = s.settings;
+  const p = s.portfolio, cur = p.quoteSymbol, st = s.settings, c = s.ceilings;
+  const owner = s.role === "admin";
   document.title = s.team;
   $("team").textContent = s.team;
-  $("mode").textContent = s.mode + " · " + s.network;
-  $("mode").className = "tag " + (s.mode === "paper" ? "" : "live");
-  $("status").textContent = st.killSwitch ? "kill switch on" : st.paused ? "paused" + (st.pauseReason ? ": " + st.pauseReason : "") : "running";
-  $("status").className = "tag " + (st.killSwitch ? "bad" : st.paused ? "warn" : "live");
-  $("llm").textContent = "desk: " + s.llm;
-  const owner = s.role === "admin";
-  $("role").textContent = owner ? "owner" : "visitor";
-  $("role").className = "tag " + (owner ? "live" : "");
+
+  // status
+  const status = st.killSwitch ? ["bad", "Kill switch on"] : st.paused ? ["warn", "Paused" + (st.pauseReason ? ": " + st.pauseReason : "")] : ["ok", "Running"];
+  $("status").className = "pill " + status[0];
+  $("statusText").textContent = status[1];
+  $("status").setAttribute("data-tip", st.killSwitch ? "The owner stopped all trading. No orders go out, including exits." : st.paused ? "The desk is not opening new trades right now." : "The desk is live and runs a decision round every " + st.decisionIntervalSec + " seconds.");
+  const modeInfo = {
+    paper: ["Paper", "Simulated trades with no real funds. Prices are real, from HashKey Chain mainnet pools."],
+    testnet: ["Testnet", "Real swaps on HashKey Chain testnet using test tokens. No real money is at risk."],
+    mainnet: ["Mainnet", "Real swaps with real funds on HashKey Chain mainnet."],
+  }[s.mode] || [s.mode, ""];
+  $("mode").textContent = modeInfo[0] + " · " + s.network;
+  $("mode").setAttribute("data-tip", modeInfo[1]);
+  $("introText").textContent = "Every round, four seats look at the market in turn. A trade only happens if all four agree. " + modeInfo[1];
+
+  // AI models
+  const chain = s.llm.replace(/\s*\(rules if all fail\)\s*$/, "").split(" > ").filter(Boolean);
+  if (s.llm.startsWith("rules")) {
+    $("llm").textContent = "Rule-based desk";
+    $("llm").setAttribute("data-tip", "No AI model key is set, so fixed rules make every call.");
+  } else {
+    $("llm").textContent = "AI: " + shortModel(chain[0]) + (chain.length > 1 ? " +" + (chain.length - 1) + " backups" : "");
+    $("llm").setAttribute("data-tip", "Models are tried in this order:\n" + chain.map((m, i) => (i + 1) + ". " + shortModel(m)).join("\n") + "\n\nA busy or rate-limited model is skipped for 5 minutes. If every model fails, fixed rules make the call.");
+  }
+  $("role").textContent = owner ? "Owner" : "Visitor";
+  $("role").className = "pill " + (owner ? "ok" : "");
+  $("role").setAttribute("data-tip", owner ? "You are signed in as the owner. You can change limits, pause the desk and use the kill switch." : "You can watch, ask questions and suggest trades. Suggestions still go through the risk officer and risk engine.");
   $("kill").style.display = owner ? "" : "none";
+  $("kill").classList.toggle("on", !!st.killSwitch);
+  $("kill").textContent = st.killSwitch ? "Kill switch is on" : "Kill switch";
+  $("ownerBtn").style.display = s.ownerEnabled && !owner ? "" : "none";
   if (owner !== lastRole) { lastRole = owner; buildChips(owner, s); }
+
+  // KPIs
+  $("equity").innerHTML = `${fmt(p.equity)}<small>${esc(cur)}</small>`;
+  $("equityFoot").textContent = `Cash ${fmt(p.cash)} · started at ${fmt(p.startEquity)}`;
+  $("day").innerHTML = `<span class="${cls(p.dayPnl)}">${signed(p.dayPnl)}</span><small>${esc(cur)}</small>`;
+  const lossUsed = p.dayPnl < 0 && st.dailyLossLimitQuote > 0 ? Math.min(100, (-p.dayPnl / st.dailyLossLimitQuote) * 100) : 0;
+  $("dayFoot").textContent = `Pauses at −${fmt(st.dailyLossLimitQuote)} ${cur} loss` + (lossUsed ? ` (${lossUsed.toFixed(0)}% used)` : "");
+  $("dayMeter").style.width = lossUsed + "%";
+  $("dayMeter").style.background = lossUsed > 70 ? "var(--red)" : lossUsed > 40 ? "var(--amber)" : "var(--green)";
+  const totalPct = p.startEquity ? (p.totalPnl / p.startEquity) * 100 : 0;
+  $("total").innerHTML = `<span class="${cls(p.totalPnl)}">${signed(p.totalPnl)}</span><small>${pct(totalPct)}</small>`;
+  $("totalFoot").innerHTML = `Realized <span class="${cls(p.realized)}">${signed(p.realized)}</span> · unrealized <span class="${cls(p.unrealized)}">${signed(p.unrealized)}</span>`;
+  $("ntrades").textContent = s.fills.length;
+  const last = s.fills[0];
+  $("tradesFoot").textContent = last ? `Last: ${last.side} ${last.marketId}, ${ago(last.ts)}` : `${s.journal.entries} decisions logged, no trades yet`;
+  $("journalFoot").innerHTML = `Journal: ${s.journal.entries} entries, latest hash <span class="mono" data-tip="Each journal entry includes the hash of the previous one. If any past entry were edited, this chain would break.">${esc(s.journal.head.slice(0, 12))}</span>`;
+
+  // wallet
   const w = s.walletStatus;
   if (s.wallet && w) {
-    $("fund").style.display = "";
-    $("fund").innerHTML = (w.low ? "<b>This desk is low on gas.</b> " : "Desk wallet: ") + num(w.native, 4) + " HSK" + (s.faucet ? `<br>Send testnet HSK to <code>${esc(s.wallet)}</code> from the <a target="_blank" rel="noopener" href="${esc(s.faucet)}">HSK faucet</a> to keep it trading.` : "");
-    $("fund").style.borderColor = w.low ? "#f8514988" : "";
+    const link = `<a target="_blank" rel="noopener" href="${esc(s.explorer)}/address/${esc(s.wallet)}">${esc(s.wallet.slice(0, 6) + "…" + s.wallet.slice(-4))}</a>`;
+    $("wallet").style.display = "";
+    $("wallet").className = "wallet" + (w.low ? " low" : "");
+    $("wallet").innerHTML = `<div class="row"><span class="muted" style="display:flex;gap:6px;align-items:center">Desk wallet ${tip("The on-chain wallet the desk trades from. Click the address to see every transaction on the explorer.")}</span>${link}</div>
+      <div class="row" style="margin-top:4px"><span class="muted" style="display:flex;gap:6px;align-items:center">Gas balance ${tip("HSK pays the network fee for each swap. If it runs out, the desk cannot trade.")}</span><span class="mono ${w.low ? "neg" : ""}">${fmt(w.native)} HSK</span></div>` +
+      (w.low ? `<div style="margin-top:8px"><b>Gas is low.</b> ` + (s.faucet ? `Send testnet HSK from the <a target="_blank" rel="noopener" href="${esc(s.faucet)}">HSK faucet</a> to:<br><code>${esc(s.wallet)}</code>` : "Top up HSK to keep it trading.") + `</div>` : "");
   }
-  if (s.wallet) { $("wallet").style.display = ""; $("wallet").innerHTML = `wallet <a target="_blank" rel="noopener" href="${esc(s.explorer)}/address/${esc(s.wallet)}">${esc(s.wallet.slice(0, 6) + "…" + s.wallet.slice(-4))}</a>`; }
-  $("equity").textContent = num(p.equity) + " " + cur;
-  $("cash").textContent = "cash " + num(p.cash) + " " + cur + " · start " + num(p.startEquity);
-  $("day").innerHTML = pnl(p.dayPnl);
-  $("daylimit").textContent = "daily loss stop at -" + num(st.dailyLossLimitQuote) + " " + cur;
-  $("total").innerHTML = pnl(p.totalPnl);
-  $("split").innerHTML = "realized " + pnl(p.realized) + " · unrealized " + pnl(p.unrealized);
-  $("ntrades").textContent = s.fills.length;
-  $("journal").textContent = "journal " + s.journal.entries + " entries · head " + s.journal.head.slice(0, 10);
 
-  $("markets").tBodies[0].innerHTML = s.markets.map((m) => `<tr><td>${esc(m.pair)} <span class="sub">${m.fee / 10000}%</span></td><td class="r">${sig(m.price)}</td><td class="r">${sig(m.refPrice)}</td><td class="r ${m.spreadBps < 0 ? "pos" : m.spreadBps > 0 ? "neg" : ""}">${num(m.spreadBps, 0)}</td><td class="r">${num(m.indicators.rsi, 0)}</td><td class="r">${m.indicators.emaFast ? (m.indicators.emaFast > m.indicators.emaSlow ? "▲" : "▼") : "warming " + m.indicators.samples + "/21"}</td><td class="r">${num(m.indicators.volatility, 3)}</td><td class="r">${num(m.liquidityQuote, 0)}</td><td>${st.targets.includes(m.id) ? "yes" : "no"}</td></tr>`).join("");
-
-  const c = s.ceilings;
+  // limits
+  const bar = (v, max) => max > 0 ? `<div class="meter"><i style="width:${Math.min(100, (v / max) * 100)}%"></i></div>` : "";
   const rows = [
-    ["Risk level", st.riskLevel], ["Max per trade", `${num(st.maxTradeQuote)} / ${num(c.maxTradeQuote)}`], ["Max per asset", `${num(st.maxPositionQuote)} / ${num(c.maxPositionQuote)}`],
-    ["Desk round every", st.decisionIntervalSec + "s"], ["Cooldown", st.cooldownSec + "s"], ["Trades per hour", `${st.maxTradesPerHour} / ${c.maxTradesPerHour}`],
-    ["Stop-loss", st.stopLossPct + "%"], ["Take-profit", st.takeProfitPct + "%"], ["Max slippage", st.maxSlippageBps + " bps"], ["Daily loss stop", num(st.dailyLossLimitQuote) + " " + cur], ["Min pool depth", num(st.minLiquidityQuote, 0)], ["Targets", st.targets.join(", ")],
+    ["Risk level", `<span class="level ${esc(st.riskLevel)}">${esc(st.riskLevel)}</span>`, "A preset for the limits below. Low uses smaller trades, tighter stop-losses and fewer trades per hour. The owner can switch it from chat.", ""],
+    ["Max per trade", `${fmt(st.maxTradeQuote)} <small>/ ${fmt(c.maxTradeQuote)} ${esc(cur)}</small>`, "The largest single trade. Visitor suggestions are capped at half of this.", bar(st.maxTradeQuote, c.maxTradeQuote)],
+    ["Max per asset", `${fmt(st.maxPositionQuote)} <small>/ ${fmt(c.maxPositionQuote)} ${esc(cur)}</small>`, "The most the desk can hold in one asset at a time.", bar(st.maxPositionQuote, c.maxPositionQuote)],
+    ["Trades per hour", `${st.maxTradesPerHour} <small>/ ${c.maxTradesPerHour}</small>`, "Upper limit on swaps in any rolling hour.", bar(st.maxTradesPerHour, c.maxTradesPerHour)],
+    ["Daily loss stop", `${fmt(st.dailyLossLimitQuote)} <small>/ ${fmt(c.dailyLossLimitQuote)} ${esc(cur)}</small>`, "If today's loss reaches this, the desk pauses new trades until the next day.", bar(st.dailyLossLimitQuote, c.dailyLossLimitQuote)],
+    ["Stop-loss", `${st.stopLossPct}% <small>/ ${c.maxStopLossPct}%</small>`, "If a position falls this far below its average cost, the desk sells it.", bar(st.stopLossPct, c.maxStopLossPct)],
+    ["Take-profit", `${st.takeProfitPct}%`, "If a position rises this far above its average cost, the desk sells it to lock in the gain.", ""],
+    ["Max slippage", `${st.maxSlippageBps} <small>/ ${c.maxSlippageBps} bps</small>`, "The worst price gap the desk accepts between quote and fill, in basis points (100 bps = 1%). If the pool moves more than this, the swap is cancelled on-chain.", bar(st.maxSlippageBps, c.maxSlippageBps)],
+    ["Decision round", `every ${st.decisionIntervalSec}s`, "How often the analyst looks at the market and makes a call.", ""],
+    ["Cooldown", `${st.cooldownSec}s`, "Minimum wait after a trade before the next one.", ""],
+    ["Min pool depth", `${fmt(st.minLiquidityQuote)} ${esc(cur)}`, "Pools with less liquidity than this are skipped, because trades in thin pools move the price too much.", ""],
   ];
-  $("limits").innerHTML = rows.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join("");
+  $("limits").innerHTML = rows.map(([k, v, t, b]) => `<div class="lim"><span class="k">${esc(k)} ${tip(t)}</span><span class="v">${v}</span>${b}</div>`).join("");
+  $("limNote").textContent = owner ? "change from chat" : "";
 
-  $("positions").tBodies[0].innerHTML = p.positions.length ? p.positions.map((x) => `<tr><td>${esc(x.marketId)}</td><td class="r">${sig(x.qty)}</td><td class="r">${sig(x.avgCost)}</td><td class="r">${sig(x.mark)}</td><td class="r">${num(x.value)}</td><td class="r">${pnl(x.unrealized)} <span class="sub">${num(x.unrealizedPct)}%</span></td></tr>`).join("") : `<tr><td colspan="6" class="sub">No open positions</td></tr>`;
-  $("fills").tBodies[0].innerHTML = s.fills.length ? s.fills.map((f) => `<tr><td>${hhmm(f.ts)}</td><td class="${f.side === "buy" ? "pos" : "neg"}">${f.side}</td><td>${esc(f.marketId)}</td><td class="r">${sig(f.baseQty)}</td><td class="r">${sig(f.price, 6)}</td><td class="r">${num(f.quoteQty)}</td><td>${f.txHash ? `<a target="_blank" rel="noopener" href="${esc(s.explorer)}/tx/${esc(f.txHash)}">${esc(f.txHash.slice(0, 10))}…</a>` : "paper"}</td></tr>`).join("") : `<tr><td colspan="7" class="sub">No trades yet</td></tr>`;
+  // markets
+  $("markets").innerHTML = s.markets.map((m) => marketCard(m, s.series?.[m.id] || [], st, cur)).join("") || `<div class="empty" style="height:120px">Waiting for the first prices…</div>`;
+  $("mktNote").textContent = s.markets[0]?.ts ? "updated " + hhmm(s.markets[0].ts) : "";
 
-  drawEquity(s.equityHistory, p.startEquity);
+  // positions
+  $("positions").tBodies[0].innerHTML = p.positions.length ? p.positions.map((x) => `<tr><td>${esc(x.marketId)}</td><td class="r">${sig(x.qty)}</td><td class="r">${sig(x.avgCost)}</td><td class="r">${sig(x.mark)}</td><td class="r">${fmt(x.value)}</td><td class="r"><span class="${cls(x.unrealized)}">${signed(x.unrealized)}</span> <span class="muted">${pct(x.unrealizedPct)}</span></td></tr>`).join("") : `<tr><td colspan="6" class="none">No open positions. The desk is fully in ${esc(cur)}.</td></tr>`;
+  $("fills").tBodies[0].innerHTML = s.fills.length ? s.fills.map((f) => `<tr><td>${hhmm(f.ts)}</td><td><span class="side ${f.side === "buy" ? "buy" : "sell"}">${esc(f.side)}</span></td><td>${esc(f.marketId)}</td><td class="r">${sig(f.baseQty)}</td><td class="r">${sig(f.price, 6)}</td><td class="r">${fmt(f.quoteQty)}</td><td>${f.txHash ? `<a target="_blank" rel="noopener" href="${esc(s.explorer)}/tx/${esc(f.txHash)}">${esc(f.txHash.slice(0, 10))}…</a>` : `<span class="muted" data-tip="Simulated trade, no transaction.">paper</span>`}</td></tr>`).join("") : `<tr><td colspan="7" class="none">No trades yet. The desk only trades when the analyst, the risk officer and every risk rule agree.</td></tr>`;
+
+  drawEquity(s.equityHistory, p.startEquity, cur);
+  tickNext();
 }
 
-function drawEquity(h, start) {
+/* ---------- markets ---------- */
+function marketCard(m, series, st, cur) {
+  const ind = m.indicators || {};
+  const target = st.targets.includes(m.id);
+  const ch = ind.changePct;
+  const trend = ok(ind.emaFast) && ok(ind.emaSlow)
+    ? (ind.emaFast > ind.emaSlow ? `<span class="pos">▲ Up</span>` : ind.emaFast < ind.emaSlow ? `<span class="neg">▼ Down</span>` : "Flat")
+    : `<span class="muted">Warming up ${ind.samples}/21</span>`;
+  const rsi = ok(ind.rsi) ? `${ind.rsi.toFixed(0)} <span class="muted">${ind.rsi >= 70 ? "overbought" : ind.rsi <= 30 ? "oversold" : "neutral"}</span>` : `<span class="muted">needs more data</span>`;
+  const ref = ok(m.refPrice) ? `<span class="${m.spreadBps < 0 ? "pos" : m.spreadBps > 0 ? "neg" : ""}">${m.spreadBps > 0 ? "+" : ""}${ok(m.spreadBps) ? m.spreadBps.toFixed(0) : "-"} bps</span>` : `<span class="muted">no reference</span>`;
+  const stat = (k, t, v) => `<div class="stat"><div class="k">${k} ${tip(t)}</div><div class="v">${v}</div></div>`;
+  return `<div class="mkt">
+    <div class="mkt-h"><b>${esc(m.pair)}</b><span style="display:flex;gap:6px">
+      <span class="badge" data-tip="The pool's trading fee, paid on every swap.">fee ${m.fee / 10000}%</span>
+      <span class="badge ${target ? "on" : ""}" data-tip="${target ? "The desk is allowed to trade this market." : "The desk watches this market but will not trade it."}">${target ? "trading" : "watching"}</span></span></div>
+    <div class="mkt-p"><span class="px">${sig(m.price)}</span><span class="${cls(ch)}">${ok(ch) ? pct(ch) : ""}</span></div>
+    <div class="muted" style="font-size:12px">${esc(m.pair.split("/")[1] || cur)} per ${esc(m.pair.split("/")[0])} on HSKSwap</div>
+    ${spark(series)}
+    <div class="stats">
+      ${stat("Trend", "Compares a fast (8-sample) and slow (21-sample) moving average of the price. Up means the fast one is above: recent prices are higher than the longer average.", trend)}
+      ${stat("RSI", "Relative Strength Index, 0 to 100. Above 70: the price rose fast and may pull back. Below 30: it fell fast and may bounce.", rsi)}
+      ${stat("Volatility", "How much the price moves from one sample to the next (standard deviation of returns). 0 means the price has not moved.", ok(ind.volatility) ? ind.volatility.toFixed(3) + "%" : "-")}
+      ${stat("Pool depth", "Liquidity near the current price, in " + cur + ". Deeper pools absorb larger trades with less price impact.", fmt(m.liquidityQuote) + " " + esc(cur))}
+      ${stat("vs Gate.io", "Gap between the HSKSwap price and the Gate.io price, in basis points (100 bps = 1%). Green: the pool is cheaper. Red: the pool is more expensive. Testnet tokens have no Gate.io listing.", ref)}
+      ${stat("Samples", "Price readings collected since the desk started. Indicators need 21 to warm up.", ind.samples ?? "-")}
+    </div>
+  </div>`;
+}
+function spark(series) {
+  if (!series || series.length < 2) return `<svg class="spark"></svg>`;
+  const ys = series.map((x) => x.price);
+  let lo = Math.min(...ys), hi = Math.max(...ys);
+  const flat = hi - lo < Math.abs(hi) * 1e-9;
+  if (flat) { hi += Math.abs(hi) * 0.001 || 1; lo -= Math.abs(lo) * 0.001 || 1; }
+  const X = (i) => (i / (series.length - 1)) * 300, Y = (v) => 50 - ((v - lo) / (hi - lo)) * 46 - 2;
+  const d = series.map((x, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(x.price).toFixed(1)).join("");
+  const col = ys[ys.length - 1] > ys[0] ? "#34d399" : ys[ys.length - 1] < ys[0] ? "#f87171" : "#60a5fa";
+  return `<svg class="spark" viewBox="0 0 300 54" preserveAspectRatio="none"><path d="${d}L300,54L0,54Z" fill="${col}" opacity=".08"/><path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+/* ---------- equity chart ---------- */
+function drawEquity(h, start, cur) {
   const svg = $("eqchart");
-  if (!h || h.length < 2) { svg.innerHTML = `<text x="10" y="80" fill="#8b97a6" font-size="13">Collecting equity samples…</text>`; return; }
+  if (!h || h.length < 2) { svg.innerHTML = ""; $("eqHi").textContent = $("eqLo").textContent = $("eqT0").textContent = $("eqT1").textContent = ""; svg.insertAdjacentHTML("afterend", ""); chartPts = []; $("eqNote").textContent = "collecting samples…"; return; }
   const ys = h.map((x) => x.equity).concat([start]);
   let lo = Math.min(...ys), hi = Math.max(...ys);
-  if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
-  const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
-  const t0 = h[0].ts, t1 = h[h.length - 1].ts || t0 + 1;
-  const X = (t) => ((t - t0) / Math.max(1, t1 - t0)) * 800, Y = (v) => 150 - ((v - lo) / (hi - lo)) * 150;
+  if (hi - lo < Math.abs(hi) * 1e-6) { const pad = Math.abs(hi) * 0.002 || 1; hi += pad; lo -= pad; }
+  const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+  const t0 = h[0].ts, t1 = h[h.length - 1].ts;
+  const X = (t) => ((t - t0) / Math.max(1, t1 - t0)) * 800, Y = (v) => 210 - ((v - lo) / (hi - lo)) * 210;
   const d = h.map((x, i) => (i ? "L" : "M") + X(x.ts).toFixed(1) + "," + Y(x.equity).toFixed(1)).join("");
-  const up = h[h.length - 1].equity >= start;
-  svg.innerHTML = `<line x1="0" x2="800" y1="${Y(start)}" y2="${Y(start)}" stroke="#30363d" stroke-dasharray="4 4"/><path d="${d}" fill="none" stroke="${up ? "#3fb950" : "#f85149"}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  const end = h[h.length - 1].equity, col = end > start ? "#34d399" : end < start ? "#f87171" : "#60a5fa";
+  svg.innerHTML = `<defs><linearGradient id="eqg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".22"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    <line x1="0" x2="800" y1="105" y2="105" stroke="#1a212b"/>
+    <path d="${d}L800,210L0,210Z" fill="url(#eqg)"/>
+    <line x1="0" x2="800" y1="${Y(start).toFixed(1)}" y2="${Y(start).toFixed(1)}" stroke="#4b5768" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>
+    <path d="${d}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  $("eqHi").textContent = sig(hi, 4); $("eqLo").textContent = sig(lo, 4);
+  $("eqT0").textContent = hhmm(t0); $("eqT1").textContent = hhmm(t1);
+  $("eqNote").textContent = `${h.length} samples · dashed line = start (${fmt(start)} ${cur})`;
+  chartPts = h.map((x) => ({ x: X(x.ts) / 800, y: Y(x.equity) / 210, ts: x.ts, v: x.equity, col }));
 }
-
-const LABEL = { proposal: "Analyst", review: "Risk officer", blocked: "Risk engine", order: "Executor", fill: "Executor", error: "Error", note: "Desk" };
-function evHtml(e) {
+$("eqbox").addEventListener("mousemove", (e) => {
+  if (!chartPts.length) return;
+  const r = $("eqbox").getBoundingClientRect(), fx = (e.clientX - r.left) / r.width;
+  let best = chartPts[0];
+  for (const p of chartPts) if (Math.abs(p.x - fx) < Math.abs(best.x - fx)) best = p;
+  const L = best.x * 100 + "%";
+  Object.assign($("hdot").style, { display: "block", left: L, top: best.y * 100 + "%", background: best.col });
+  Object.assign($("hline").style, { display: "block", left: L });
   const cur = state?.portfolio.quoteSymbol || "";
-  let body = "";
+  const diff = best.v - (state?.portfolio.startEquity ?? best.v);
+  $("hlabel").innerHTML = `${hhmm(best.ts)} · ${fmt(best.v)} ${esc(cur)} <span class="${cls(diff)}">${signed(diff)}</span>`;
+  Object.assign($("hlabel").style, { display: "block", left: Math.min(Math.max(best.x * 100, 14), 86) + "%" });
+});
+$("eqbox").addEventListener("mouseleave", () => { ["hdot", "hline", "hlabel"].forEach((id) => $(id).style.display = "none"); });
+
+/* ---------- desk rounds ---------- */
+const SEAT = {
+  analyst: ["Analyst", "c-blue", "An AI model that reads prices and indicators and proposes buy, sell or hold."],
+  rules: ["Analyst (rules)", "c-blue", "Every AI model was busy or failed, so fixed rules made this call."],
+  exit: ["Exit rule", "c-blue", "A stop-loss or take-profit level was reached, so the desk proposed selling."],
+  visitor: ["Visitor suggestion", "c-blue", "A visitor suggested this trade in chat. It still has to pass the risk officer and the risk engine."],
+  chat: ["Owner order", "c-blue", "The owner asked for this trade in chat. It still has to pass the risk engine."],
+  review: ["Risk officer", "c-violet", "A second AI model that can approve the idea, shrink the size, or veto it."],
+  blocked: ["Risk engine", "c-amber", "Fixed rules in code. No model or chat message can override them."],
+  order: ["Executor", "c-green", "Got a quote from HSKSwap and sent the swap with a minimum output, so a bad fill reverts on-chain."],
+  fill: ["Executor", "c-green", "The swap went through. This is what the desk received."],
+  error: ["Error", "c-red", "Something failed this round. The desk keeps running and tries again next round."],
+  note: ["Desk", "c-muted", "A status note from the desk."],
+};
+const RULE_NAMES = { kill_switch: "kill switch", size: "trade size", stale_price: "stale price", daily_loss: "daily loss stop", paused: "desk paused", target: "allowed assets", balance: "balance", max_trade: "max per trade", max_position: "max per asset", trades_per_hour: "trades per hour", cooldown: "cooldown", min_liquidity: "pool depth", price_sanity: "price check", slippage: "slippage" };
+function seatHtml(key, what, why, meta) {
+  const [name, color, t] = SEAT[key] || SEAT.note;
+  return `<div class="seat ${color}"><div><div class="who">${esc(name)} ${tip(t)}</div>${what ? `<div class="what">${what}</div>` : ""}${why ? `<div class="why">${esc(why)}</div>` : ""}${meta ? `<div class="meta">${meta}</div>` : ""}</div></div>`;
+}
+function eventSeat(e, cur) {
   if (e.type === "proposal") {
     const p = e.proposal;
-    const who = p.source === "stop-loss" || p.source === "take-profit" ? "Exit rule" : p.source === "chat" ? "Chat order" : LABEL.proposal;
-    body = `<div class="who">${who}</div><b>${esc(p.action.toUpperCase())}${p.marketId ? " " + esc(p.marketId) : ""}${p.sizeQuote ? " " + num(p.sizeQuote) + " " + cur : ""}</b> <span class="sub">conf ${num(p.confidence)} · ${esc(p.model || p.source)}</span><br>${esc(p.reason)}`;
-  } else if (e.type === "review") body = `<div class="who">${LABEL.review}</div><b>${esc(e.review.verdict.toUpperCase())}${e.review.verdict === "shrink" ? " to " + num(e.review.sizeQuote) : ""}</b> <span class="sub">${esc(e.review.model || e.review.source)}</span><br>${esc(e.review.reason)}`;
-  else if (e.type === "blocked") body = `<div class="who">${LABEL.blocked}</div><b>BLOCKED · ${esc(e.check.rule)}</b><br>${esc(e.check.reason)}`;
-  else if (e.type === "order") body = `<div class="who">${LABEL.order}</div>${esc(e.order.side)} ${sig(e.order.amountIn)} in · expect ${sig(e.quote.amountOut)} out · min ${sig(e.minOut)} · cost ${num(e.quote.impactBps, 1)} bps (${esc(e.quote.source)})`;
-  else if (e.type === "fill") body = `<div class="who">${LABEL.fill}</div><b>FILLED</b> ${esc(e.fill.side)} ${sig(e.fill.baseQty)} ${esc(e.fill.marketId)} @ ${sig(e.fill.price, 6)}${e.fill.txHash ? ` · <a target="_blank" rel="noopener" href="${esc(state?.explorer)}/tx/${esc(e.fill.txHash)}">tx</a>` : " · paper"}`;
-  else body = `<div class="who">${LABEL[e.type] || e.type}</div>${esc(e.message)}`;
-  return `<div class="ev ${e.type}">${body}<time>#${e.round} ${hhmm(e.ts)}</time></div>`;
+    const key = p.source === "stop-loss" || p.source === "take-profit" ? "exit" : p.source === "visitor" ? "visitor" : p.source === "chat" ? "chat" : p.source === "rules" ? "rules" : "analyst";
+    const act = p.action === "hold" ? "Hold, no trade" : `${p.action === "buy" ? "Buy" : "Sell"} ${esc(p.marketId || "")}${p.sizeQuote ? " for " + fmt(p.sizeQuote) + " " + esc(cur) : ""}`;
+    const meta = [ok(p.confidence) && p.confidence > 0 ? `confidence ${(p.confidence * 100).toFixed(0)}%` : "", p.model ? esc(shortModel(p.model)) : ""].filter(Boolean).join(" · ");
+    return seatHtml(key, act, p.reason, meta);
+  }
+  if (e.type === "review") {
+    const r = e.review;
+    const what = r.verdict === "approve" ? "Approved" : r.verdict === "shrink" ? `Approved, size cut to ${fmt(r.sizeQuote)} ${esc(cur)}` : "Vetoed";
+    return seatHtml("review", what, r.reason, r.model ? esc(shortModel(r.model)) : esc(r.source));
+  }
+  if (e.type === "blocked") return seatHtml("blocked", `Blocked by the ${esc(RULE_NAMES[e.check.rule] || e.check.rule)} rule`, e.check.reason, "");
+  if (e.type === "order") return seatHtml("order", `Sending ${esc(e.order.side)} swap`, "", `${sig(e.order.amountIn)} in · expect ${sig(e.quote.amountOut)} out · minimum ${sig(e.minOut)} · price impact and fee ${ok(e.quote.impactBps) ? e.quote.impactBps.toFixed(1) : "-"} bps`);
+  if (e.type === "fill") {
+    const f = e.fill;
+    const tx = f.txHash ? ` · <a target="_blank" rel="noopener" href="${esc(state?.explorer)}/tx/${esc(f.txHash)}">view transaction</a>` : " · paper trade";
+    return seatHtml("fill", `${f.side === "buy" ? "Bought" : "Sold"} ${sig(f.baseQty)} ${esc(f.marketId)} at ${sig(f.price, 6)}`, "", `value ${fmt(f.quoteQty)} ${esc(cur)}${tx}`);
+  }
+  return seatHtml(e.type === "error" ? "error" : "note", "", e.message, "");
 }
-function addEvent(e) {
-  const f = $("feed");
-  f.insertAdjacentHTML("afterbegin", evHtml(e));
-  while (f.children.length > 120) f.lastChild.remove();
+function outcome(list, cur) {
+  const fill = list.find((e) => e.type === "fill");
+  if (fill) return ["trade", `${fill.fill.side === "buy" ? "Bought" : "Sold"} ${esc(fill.fill.marketId)}`];
+  const blocked = list.find((e) => e.type === "blocked");
+  if (blocked) return ["blocked", "Blocked by a risk rule"];
+  const veto = list.find((e) => e.type === "review" && e.review.verdict === "veto");
+  if (veto) return ["veto", "Vetoed"];
+  if (list.some((e) => e.type === "error")) return ["error", "Error"];
+  if (list.some((e) => e.type === "order")) return ["pending", "Swap sent"];
+  const props = list.filter((e) => e.type === "proposal");
+  if (props.length && props.every((e) => e.proposal.action === "hold")) return ["hold", "Held"];
+  if (props.length) return ["pending", "In review"];
+  return ["hold", "Note"];
 }
-function addChat(from, text) {
+function renderRounds() {
+  const cur = state?.portfolio.quoteSymbol || "";
+  const groups = new Map();
+  for (const e of events) { const k = e.round ?? 0; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  const keys = [...groups.keys()].sort((a, b) => b - a).slice(0, 40);
+  $("rounds").innerHTML = keys.length ? keys.map((k) => {
+    const list = groups.get(k), [c, label] = outcome(list, cur), ts = list[list.length - 1].ts;
+    return `<div class="round"><div class="round-h"><span class="out ${c}">${label}</span><span class="t">Round ${k} · ${hhmm(ts)}</span></div>${list.map((e) => eventSeat(e, cur)).join("")}</div>`;
+  }).join("") : `<div class="empty" style="height:160px">No rounds yet. The first one starts within a minute of the desk starting.</div>`;
+  const counts = { trade: 0, hold: 0, other: 0 };
+  keys.forEach((k) => { const c = outcome(groups.get(k), cur)[0]; counts[c === "trade" ? "trade" : c === "hold" ? "hold" : "other"]++; });
+  $("roundNote").textContent = keys.length ? `last ${keys.length}: ${counts.trade} traded, ${counts.hold} held, ${counts.other} stopped` : "";
+}
+
+/* next-round countdown */
+function tickNext() {
+  const st = state?.settings;
+  const lastTs = events.reduce((m, e) => e.type === "proposal" && e.proposal.source !== "visitor" && e.proposal.source !== "chat" ? Math.max(m, e.ts) : m, 0);
+  if (!st || st.killSwitch || st.paused || !lastTs) { $("next").style.display = "none"; return; }
+  const left = Math.round((lastTs + st.decisionIntervalSec * 1000 - Date.now()) / 1000);
+  $("next").style.display = "";
+  $("next").textContent = left > 0 ? `Next round in ${left}s` : "Next round any moment";
+  $("next").setAttribute("data-tip", `The analyst makes a call every ${st.decisionIntervalSec} seconds. The round can take a few seconds longer while the AI models answer.`);
+}
+setInterval(tickNext, 1000);
+
+/* ---------- chat ---------- */
+function addChat(from, text, extra = "") {
+  $("chatEmpty")?.remove();
   const l = $("chatlog");
-  l.insertAdjacentHTML("beforeend", `<div class="msg ${from}">${esc(text)}</div>`);
+  const div = document.createElement("div");
+  div.className = `msg ${from} ${extra}`;
+  div.textContent = text;
+  l.appendChild(div);
   l.scrollTop = l.scrollHeight;
+  return div;
 }
-
-let pending = false;
-async function refresh() {
-  if (pending) return; pending = true;
-  try { const r = await fetch(withToken("/api/state"), { headers }); if (r.ok) render(await r.json()); } finally { pending = false; }
-}
-
-function connect() {
-  const es = new EventSource(withToken("/api/events"));
-  es.addEventListener("state", (m) => { const d = JSON.parse(m.data); if (d) { render(d); $("feed").innerHTML = ""; d.events.forEach(addEvent); } else refresh(); });
-  es.addEventListener("tick", () => refresh());
-  es.addEventListener("desk", (m) => { addEvent(JSON.parse(m.data)); refresh(); });
-  es.onerror = () => { $("status").textContent = "reconnecting"; $("status").className = "tag warn"; };
-}
-
+let sending = false;
 async function sendChat(text) {
-  const r = await fetch(withToken("/api/chat"), { method: "POST", headers, body: JSON.stringify({ text }) });
-  const j = await r.json().catch(() => ({}));
+  if (sending) return;
+  sending = true; $("sendBtn").disabled = true;
   addChat("user", text);
-  addChat("desk", j.reply || j.error || "error");
+  const wait = addChat("desk", "Thinking…", "wait");
+  try {
+    const r = await fetch(withToken("/api/chat"), { method: "POST", headers, body: JSON.stringify({ text }) });
+    const j = await r.json().catch(() => ({}));
+    wait.classList.remove("wait");
+    wait.textContent = j.reply || j.error || "The desk did not answer. Try again in a moment.";
+  } catch {
+    wait.classList.remove("wait");
+    wait.textContent = "Could not reach the desk. Check your connection and try again.";
+  } finally { sending = false; $("sendBtn").disabled = false; }
 }
 $("chatform").addEventListener("submit", (e) => { e.preventDefault(); const v = $("chatin").value.trim(); if (!v) return; $("chatin").value = ""; sendChat(v); });
 function buildChips(owner, s) {
-  const m = s.markets[0]?.id || "SWA";
+  const m = s.settings.targets[0] || s.markets[0]?.id || "SWA";
   const amt = Number((s.settings.maxTradeQuote / 2).toPrecision(2));
-  $("chatin").placeholder = `Ask: why did you buy?  /  왜 샀어?  /  buy ${m} ${amt}`;
-  $("chathint").innerHTML = `Ask anything about its trades, or suggest one (for example <b>buy ${esc(m)} ${amt}</b>). Your suggestion trades only if the risk officer and every risk rule approve it.`;
+  const cur = s.portfolio.quoteSymbol;
+  $("chatin").placeholder = owner ? "risk low  /  pause  /  why" : `Why did you buy?  /  buy ${m} ${amt}`;
+  $("chathint").innerHTML = owner
+    ? `You are the owner: you can change limits (<b>risk low</b>, <b>size 0.01</b>), <b>pause</b>, <b>resume</b> or <b>run</b> a round now. Type <b>help</b> for the full list.`
+    : `Ask about its trades, or suggest one, for example <b>buy ${esc(m)} ${amt}</b> (amount in ${esc(cur)}). Your suggestion only trades if the risk officer and every risk rule approve it, and it is capped at half the per-trade limit.`;
   const list = owner
-    ? ["status", "why", "positions", "risk low", "pause", "resume", "run", "리스크 높음", "손익"]
-    : ["why did you trade?", "status", "positions", "trades", `buy ${m} ${amt}`, `sell ${m} ${amt}`, "왜 거래했어?", "손익"];
+    ? ["status", "why", "positions", "risk low", "pause", "resume", "run", "help", "손익"]
+    : ["Why did you trade?", "status", "positions", "trades", `buy ${m} ${amt}`, `sell ${m} ${amt}`, "help", "왜 거래했어?"];
   $("chips").innerHTML = "";
   list.forEach((c) => { const b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.textContent = c; b.onclick = () => sendChat(c); $("chips").appendChild(b); });
 }
+
+/* ---------- owner controls ---------- */
 $("kill").onclick = async () => {
+  if (state?.settings.killSwitch) { sendChat("unkill"); return; }
   if (!confirm("Turn on the kill switch? Every order stops, including stop-loss exits, until you send 'unkill'.")) return;
-  const r = await fetch(withToken("/api/kill"), { method: "POST", headers }); const j = await r.json().catch(() => ({})); addChat("desk", j.reply || j.error);
+  const r = await fetch(withToken("/api/kill"), { method: "POST", headers });
+  const j = await r.json().catch(() => ({}));
+  addChat("desk", j.reply || j.error || "Kill switch request sent.");
 };
+$("ownerBtn").onclick = () => {
+  const t = prompt("Owner token (DASHBOARD_TOKEN):");
+  if (t) { const u = new URL(location.href); u.searchParams.set("token", t.trim()); location.href = u.toString(); }
+};
+
+/* ---------- data ---------- */
+let pending = false;
+async function refresh() {
+  if (pending) return; pending = true;
+  try { const r = await fetch(withToken("/api/state"), { headers }); if (r.ok) render(await r.json()); } catch {} finally { pending = false; }
+}
+function connect() {
+  const es = new EventSource(withToken("/api/events"));
+  es.addEventListener("state", (m) => { const d = JSON.parse(m.data); if (d) { events = d.events || []; render(d); renderRounds(); } else refresh(); });
+  es.addEventListener("tick", () => refresh());
+  es.addEventListener("desk", (m) => { events.push(JSON.parse(m.data)); if (events.length > 300) events = events.slice(-300); renderRounds(); refresh(); });
+  es.onopen = () => { if (state) render(state); };
+  es.onerror = () => { $("status").className = "pill warn"; $("statusText").textContent = "Reconnecting"; };
+}
 refresh(); connect();
 </script>
 </body>
