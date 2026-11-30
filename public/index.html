@@ -176,6 +176,21 @@
   .side { display: inline-block; padding: 1px 8px; border-radius: 99px; font: 600 11px var(--sans); text-transform: uppercase; }
   .side.buy { background: var(--green-bg); color: var(--green); } .side.sell { background: var(--red-bg); color: var(--red); }
 
+  /* section nav */
+  html { scroll-behavior: smooth; }
+  main > section { scroll-margin-top: calc(var(--hh, 110px) + 12px); }
+  .nav { border-top: 1px solid #ffffff08; }
+  .nav-in { position: relative; max-width: 1400px; margin: 0 auto; padding: 0 14px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .nav-in::-webkit-scrollbar { display: none; }
+  .nav a { position: relative; flex: none; padding: 10px 10px 11px; color: var(--muted); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; border-radius: 8px 8px 0 0; }
+  .nav a:hover { color: var(--text); background: #ffffff06; }
+  .nav a.on { color: var(--text); }
+  .nav a.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--blue); }
+  .nav .count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line2); font: 500 11px/16px var(--mono); text-align: center; color: var(--muted); }
+  .nav .count:empty { display: none; }
+  .flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 2px #60a5fa88; } 100% { box-shadow: 0 0 0 2px #60a5fa00; } }
+
   footer { max-width: 1400px; margin: 0 auto; padding: 4px 20px 32px; color: var(--faint); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
   footer .link { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; text-decoration: underline; }
 
@@ -208,6 +223,18 @@
       <button class="btn kill" id="kill" type="button" style="display:none" data-tip="Stops every order, including stop-loss exits. Stays on after a restart. Send 'unkill' in chat to turn it off.">Kill switch</button>
     </div>
   </div>
+  <nav class="nav" id="nav" aria-label="Sections">
+    <div class="nav-in">
+      <a href="#overview" class="on">Overview</a>
+      <a href="#chart">Equity chart</a>
+      <a href="#limits-sec">Risk limits</a>
+      <a href="#markets-sec">Markets</a>
+      <a href="#rounds-sec">Desk rounds</a>
+      <a href="#chat">Talk to the desk</a>
+      <a href="#positions-sec">Positions</a>
+      <a href="#trades-sec">Trades <span class="count" id="navTrades"></span></a>
+    </div>
+  </nav>
 </header>
 
 <main>
@@ -223,7 +250,7 @@
     </div>
   </section>
 
-  <section class="card s3 kpi">
+  <section class="card s3 kpi" id="overview">
     <div class="label">Equity <button class="i" type="button" data-tip="Cash plus the current value of every open position.">i</button></div>
     <div class="val" id="equity">-</div>
     <div class="foot" id="equityFoot">-</div>
@@ -245,7 +272,7 @@
     <div class="foot" id="tradesFoot">-</div>
   </section>
 
-  <section class="card s8 eqcard">
+  <section class="card s8 eqcard" id="chart">
     <div class="ch"><h2>Equity over time <button class="i" type="button" data-tip="Total value of the desk, sampled every few seconds. The dashed line is the starting value: above it is profit, below it is loss. Hover the chart to read any point.">i</button></h2><span class="note" id="eqNote"></span></div>
     <div class="chart" id="eqbox">
       <svg id="eqchart" viewBox="0 0 800 210" preserveAspectRatio="none"></svg>
@@ -255,23 +282,23 @@
     <div class="xlabs"><span id="eqT0"></span><span id="eqT1"></span></div>
   </section>
 
-  <section class="card s4">
+  <section class="card s4" id="limits-sec">
     <div id="wallet" class="wallet" style="display:none"></div>
     <div class="ch"><h2>Risk limits <button class="i" type="button" data-tip="Rules the risk engine enforces on every trade. The owner can tighten them from chat. The second number is the hard ceiling set in the server config, which chat cannot raise.">i</button></h2><span class="note" id="limNote"></span></div>
     <div class="limits" id="limits"></div>
   </section>
 
-  <section class="card s12">
+  <section class="card s12" id="markets-sec">
     <div class="ch"><h2>Markets <button class="i" type="button" data-tip="Pools on HSKSwap that the desk watches. Prices update every poll. Where available, the price is compared with Gate.io to spot gaps.">i</button></h2><span class="note" id="mktNote"></span></div>
     <div class="mkts" id="markets"></div>
   </section>
 
-  <section class="card s7">
+  <section class="card s7" id="rounds-sec">
     <div class="ch"><h2>Desk rounds <button class="i" type="button" data-tip="Each card is one decision round, newest first. It shows what each seat said and how the round ended: a trade, a hold, a veto, or a block by a risk rule.">i</button></h2><span class="note" id="roundNote"></span></div>
     <div class="rounds" id="rounds"></div>
   </section>
 
-  <section class="card s5">
+  <section class="card s5" id="chat">
     <div class="ch"><h2>Talk to the desk <button class="i" type="button" data-tip="Ask why it made a trade, check positions, or suggest a trade. English and Korean both work.">i</button></h2><span class="note">English / 한국어</span></div>
     <p class="hint" id="chathint">Ask about its trades, or suggest one.</p>
     <div class="chatlog" id="chatlog"><div class="chat-empty" id="chatEmpty">Try a question below, or type <b>help</b> to see every command.</div></div>
@@ -279,11 +306,11 @@
     <div class="chips" id="chips"></div>
   </section>
 
-  <section class="card s6">
+  <section class="card s6" id="positions-sec">
     <div class="ch"><h2>Open positions <button class="i" type="button" data-tip="Assets the desk holds right now.&#10;Avg cost: the average price paid.&#10;Mark: the current pool price.&#10;Unrealized: gain or loss if sold now.">i</button></h2></div>
     <div class="scroll"><table id="positions"><thead><tr><th>Asset</th><th class="r">Amount</th><th class="r">Avg cost</th><th class="r">Mark</th><th class="r">Value</th><th class="r">Unrealized</th></tr></thead><tbody></tbody></table></div>
   </section>
-  <section class="card s6">
+  <section class="card s6" id="trades-sec">
     <div class="ch"><h2>Trade history <button class="i" type="button" data-tip="Every completed swap, newest first. On testnet and mainnet, the Tx link opens the transaction on the HashKey Chain explorer.">i</button></h2></div>
     <div class="scroll"><table id="fills"><thead><tr><th>Time</th><th>Side</th><th>Asset</th><th class="r">Amount</th><th class="r">Price</th><th class="r">Value</th><th>Tx</th></tr></thead><tbody></tbody></table></div>
   </section>
@@ -409,6 +436,7 @@ function render(s) {
   $("total").innerHTML = `<span class="${cls(p.totalPnl)}">${signed(p.totalPnl)}</span><small>${pct(totalPct)}</small>`;
   $("totalFoot").innerHTML = `Realized <span class="${cls(p.realized)}">${signed(p.realized)}</span> · unrealized <span class="${cls(p.unrealized)}">${signed(p.unrealized)}</span>`;
   $("ntrades").textContent = s.fills.length;
+  $("navTrades").textContent = s.fills.length || "";
   const last = s.fills[0];
   $("tradesFoot").textContent = last ? `Last: ${last.side} ${last.marketId}, ${ago(last.ts)}` : `${s.journal.entries} decisions logged, no trades yet`;
   $("journalFoot").innerHTML = `Journal: ${s.journal.entries} entries, latest hash <span class="mono" data-tip="Each journal entry includes the hash of the previous one. If any past entry were edited, this chain would break.">${esc(s.journal.head.slice(0, 12))}</span>`;
@@ -682,6 +710,64 @@ function connect() {
   es.onopen = () => { if (state) render(state); };
   es.onerror = () => { $("status").className = "pill warn"; $("statusText").textContent = "Reconnecting"; };
 }
+/* ---------- section nav ---------- */
+const header = document.querySelector("header");
+const setHeaderH = () => document.documentElement.style.setProperty("--hh", header.offsetHeight + "px");
+setHeaderH();
+if ("ResizeObserver" in window) new ResizeObserver(setHeaderH).observe(header);
+const navLinks = [...document.querySelectorAll("#nav a")];
+const targets = navLinks.map((a) => document.querySelector(a.getAttribute("href")));
+function markNav(id) {
+  navLinks.forEach((a) => {
+    const on = a.getAttribute("href") === "#" + id;
+    a.classList.toggle("on", on);
+    if (on) { // keep the active link visible in the sideways-scrolling row on phones
+      const row = a.parentElement, l = a.offsetLeft, r = l + a.offsetWidth;
+      if (l < row.scrollLeft) row.scrollLeft = l - 12;
+      else if (r > row.scrollLeft + row.clientWidth) row.scrollLeft = r - row.clientWidth + 12;
+    }
+  });
+}
+navLinks.forEach((a) => a.addEventListener("click", (e) => {
+  const el = document.querySelector(a.getAttribute("href"));
+  if (!el) return;
+  e.preventDefault();
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+  history.replaceState(null, "", location.search + a.getAttribute("href"));
+  markNav(el.id);
+  navLock = Date.now() + 1500;
+  setTimeout(spy, 1600); // catch any scrolling that happened during the lock
+  el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+}));
+// Scroll spy: the active section is the last one whose top has passed just under the header.
+let spyQueued = false, navLock = 0;
+addEventListener("scrollend", () => { navLock = 0; });
+function spy() {
+  if (spyQueued) return;
+  spyQueued = true;
+  requestAnimationFrame(() => {
+    spyQueued = false;
+    if (Date.now() < navLock) return; // a clicked link stays active while the page scrolls to it
+    // At the bottom of the page, the last sections can never reach the top: keep a clicked one that is on screen.
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) {
+      const act = document.querySelector("#nav a.on"), el = act && document.querySelector(act.getAttribute("href"));
+      if (el && el.getBoundingClientRect().top < innerHeight && el.getBoundingClientRect().bottom > 0) return;
+    }
+    const line = header.offsetHeight + 40;
+    // Sections side by side share a top; the first of a row wins.
+    let current = targets[0], currentTop = -Infinity;
+    for (const t of targets) {
+      const top = t ? t.getBoundingClientRect().top : Infinity;
+      if (top <= line && top > currentTop + 1) { current = t; currentTop = top; }
+    }
+    // A clicked section in the same row as the winner stays active.
+    const act = document.querySelector("#nav a.on"), actEl = act && document.querySelector(act.getAttribute("href"));
+    if (actEl && current && Math.abs(actEl.getBoundingClientRect().top - currentTop) <= 2) return;
+    if (current) markNav(current.id);
+  });
+}
+addEventListener("scroll", spy, { passive: true });
+
 refresh(); connect();
 </script>
 </body>
