@@ -57,6 +57,8 @@
   .kv span:nth-child(odd) { color: var(--muted); }
   .kv span:nth-child(even) { font-family: var(--mono); text-align: right; }
   a { color: var(--blue); }
+  .fund { border: 1px solid #d2992266; background: #2b2111; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+  .fund code { font-family: var(--mono); font-size: 12px; word-break: break-all; }
   @media (max-width: 1100px) { .span3, .span4, .span5 { grid-column: span 6; } .span7, .span8 { grid-column: span 12; } }
   @media (max-width: 700px) { main { padding: 12px 16px; gap: 10px; } .span3, .span4, .span5, .span6, .span7, .span8 { grid-column: span 12; } header { padding: 12px 16px; } }
 </style>
@@ -65,9 +67,9 @@
 <header>
   <div>
     <h1 id="team">HSK Trading Desk</h1>
-    <div class="sub"><span id="mode" class="tag">paper</span><span id="status" class="tag">loading</span><span id="llm" class="tag"></span><span id="wallet" class="tag" style="display:none"></span></div>
+    <div class="sub"><span id="mode" class="tag">paper</span><span id="status" class="tag">loading</span><span id="llm" class="tag"></span><span id="wallet" class="tag" style="display:none"></span><span id="role" class="tag"></span></div>
   </div>
-  <button id="kill" title="Stops every order, including exits. Survives a restart.">Kill switch</button>
+  <button id="kill" style="display:none" title="Stops every order, including exits. Survives a restart.">Kill switch</button>
 </header>
 <main>
   <section class="card span3"><h2>Equity</h2><div class="big" id="equity">-</div><div class="sub" id="cash">-</div></section>
@@ -82,7 +84,8 @@
     <div class="scroll"><table id="markets"><thead><tr><th>Market</th><th class="r">Pool</th><th class="r">Reference</th><th class="r">Spread bps</th><th class="r">RSI</th><th class="r">EMA 8/21</th><th class="r">Vol %</th><th class="r">Depth</th><th>Target</th></tr></thead><tbody></tbody></table></div>
   </section>
   <section class="card span4">
-    <h2>Limits (chat can lower; .env ceilings cap)</h2>
+    <div id="fund" class="fund" style="display:none"></div>
+    <h2>Limits (owner can lower; .env ceilings cap)</h2>
     <div class="kv" id="limits"></div>
   </section>
 
@@ -91,9 +94,10 @@
     <div class="feed" id="feed"></div>
   </section>
   <section class="card span5">
-    <h2>Chat (English / 한국어)</h2>
+    <h2>Talk to the desk (English / 한국어)</h2>
+    <p class="sub" id="chathint" style="margin:0 0 8px">Ask anything about its trades, or suggest one (for example <b>buy SWA 0.005</b>). Your suggestion trades only if the risk officer and every risk rule approve it.</p>
     <div class="chatlog" id="chatlog"></div>
-    <form id="chatform"><input id="chatin" autocomplete="off" placeholder="e.g. risk low, size 40, assets HSK,ETH, why"><button class="send">Send</button></form>
+    <form id="chatform"><input id="chatin" autocomplete="off" placeholder="Ask: why did you buy?  /  왜 샀어?  /  buy SWA 0.005"><button class="send">Send</button></form>
     <div class="chips" id="chips"></div>
   </section>
 
@@ -117,6 +121,7 @@ const sig = (n, p = 5) => n === undefined || n === null || !isFinite(n) ? "-" : 
 const pnl = (n) => `<span class="${n >= 0 ? "pos" : "neg"}">${n >= 0 ? "+" : ""}${num(n)}</span>`;
 const hhmm = (ts) => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 let state = null;
+let lastRole = null;
 
 function render(s) {
   state = s;
@@ -128,6 +133,17 @@ function render(s) {
   $("status").textContent = st.killSwitch ? "kill switch on" : st.paused ? "paused" + (st.pauseReason ? ": " + st.pauseReason : "") : "running";
   $("status").className = "tag " + (st.killSwitch ? "bad" : st.paused ? "warn" : "live");
   $("llm").textContent = "desk: " + s.llm;
+  const owner = s.role === "admin";
+  $("role").textContent = owner ? "owner" : "visitor";
+  $("role").className = "tag " + (owner ? "live" : "");
+  $("kill").style.display = owner ? "" : "none";
+  if (owner !== lastRole) { lastRole = owner; buildChips(owner, s); }
+  const w = s.walletStatus;
+  if (s.wallet && w) {
+    $("fund").style.display = "";
+    $("fund").innerHTML = (w.low ? "<b>This desk is low on gas.</b> " : "Desk wallet: ") + num(w.native, 4) + " HSK" + (s.faucet ? `<br>Send testnet HSK to <code>${esc(s.wallet)}</code> from the <a target="_blank" rel="noopener" href="${esc(s.faucet)}">HSK faucet</a> to keep it trading.` : "");
+    $("fund").style.borderColor = w.low ? "#f8514988" : "";
+  }
   if (s.wallet) { $("wallet").style.display = ""; $("wallet").innerHTML = `wallet <a target="_blank" rel="noopener" href="${esc(s.explorer)}/address/${esc(s.wallet)}">${esc(s.wallet.slice(0, 6) + "…" + s.wallet.slice(-4))}</a>`; }
   $("equity").textContent = num(p.equity) + " " + cur;
   $("cash").textContent = "cash " + num(p.cash) + " " + cur + " · start " + num(p.startEquity);
@@ -215,9 +231,17 @@ async function sendChat(text) {
   addChat("desk", j.reply || j.error || "error");
 }
 $("chatform").addEventListener("submit", (e) => { e.preventDefault(); const v = $("chatin").value.trim(); if (!v) return; $("chatin").value = ""; sendChat(v); });
-["status", "why", "positions", "risk low", "size 25", "assets HSK", "pause", "resume", "리스크 높음", "손익"].forEach((c) => {
-  const b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.textContent = c; b.onclick = () => sendChat(c); $("chips").appendChild(b);
-});
+function buildChips(owner, s) {
+  const m = s.markets[0]?.id || "SWA";
+  const amt = Number((s.settings.maxTradeQuote / 2).toPrecision(2));
+  $("chatin").placeholder = `Ask: why did you buy?  /  왜 샀어?  /  buy ${m} ${amt}`;
+  $("chathint").innerHTML = `Ask anything about its trades, or suggest one (for example <b>buy ${esc(m)} ${amt}</b>). Your suggestion trades only if the risk officer and every risk rule approve it.`;
+  const list = owner
+    ? ["status", "why", "positions", "risk low", "pause", "resume", "run", "리스크 높음", "손익"]
+    : ["why did you trade?", "status", "positions", "trades", `buy ${m} ${amt}`, `sell ${m} ${amt}`, "왜 거래했어?", "손익"];
+  $("chips").innerHTML = "";
+  list.forEach((c) => { const b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.textContent = c; b.onclick = () => sendChat(c); $("chips").appendChild(b); });
+}
 $("kill").onclick = async () => {
   if (!confirm("Turn on the kill switch? Every order stops, including stop-loss exits, until you send 'unkill'.")) return;
   const r = await fetch(withToken("/api/kill"), { method: "POST", headers }); const j = await r.json().catch(() => ({})); addChat("desk", j.reply || j.error);

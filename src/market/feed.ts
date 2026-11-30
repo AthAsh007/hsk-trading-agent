@@ -44,6 +44,8 @@ export class MarketFeed extends EventEmitter {
   private states = new Map<string, PoolState>();
   private timer?: NodeJS.Timeout;
   private running = false;
+  /** Time of the last successful price read (any market). The watchdog restarts the app if this goes stale. */
+  lastUpdateTs = Date.now();
 
   constructor(
     readonly markets: Market[],
@@ -71,6 +73,7 @@ export class MarketFeed extends EventEmitter {
         const snap = buildSnapshot(m, state, ref);
         if (!(snap.price > 0)) throw new Error("pool price is zero");
         this.history.get(m.id)!.push(snap);
+        this.lastUpdateTs = Date.now();
         this.emit("update", m.id);
       } catch (err) {
         this.emit("feed-error", m.id, err instanceof Error ? err.message : String(err));

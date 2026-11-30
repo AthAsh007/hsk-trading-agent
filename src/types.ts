@@ -113,7 +113,7 @@ export interface Proposal {
   sizeQuote?: number; // for buys: quote to spend. For sells: quote value to sell.
   confidence: number; // 0..1
   reason: string;
-  source: "llm" | "rules" | "stop-loss" | "take-profit" | "chat";
+  source: "llm" | "rules" | "stop-loss" | "take-profit" | "chat" | "visitor";
   model?: string; // which model answered, when source is "llm"
 }
 

@@ -24,6 +24,10 @@ export interface DeskDeps {
   now?: () => number;
 }
 
+/** Pause reason set by the daily loss rule; only this kind of pause lifts by itself at the next UTC day. */
+export const DAILY_LOSS_PAUSE = "daily loss limit reached";
+export const VISITOR_COOLDOWN_MS = 3 * 60_000;
+
 const shortErr = (err: unknown) => String((err as Error)?.message ?? err).slice(0, 120);
 
 export class Desk extends EventEmitter {
@@ -134,11 +138,35 @@ export class Desk extends EventEmitter {
     const marks = this.marks();
     if (this.portfolio.rollDay(marks, this.now())) {
       this.d.journal.append("day_start", { day: this.portfolio.day, equity: this.portfolio.dayStartEquity });
+      // A pause from the daily loss limit lifts by itself on the new day. Owner pauses and the kill switch do not.
+      const s = this.d.settings.get();
+      if (s.paused && !s.killSwitch && s.pauseReason === DAILY_LOSS_PAUSE) {
+        this.d.settings.update({ paused: false, pauseReason: undefined });
+        this.d.journal.append("settings", { paused: false, by: "new-day", reason: "daily loss pause lifted" });
+        this.emitEvent({ type: "note", round: this.round, message: "new UTC day: daily loss pause lifted" });
+        this.emit("settings");
+      }
+    }
+  }
+
+  /** Wallet gas and balances, refreshed about once a minute in live modes. */
+  wallet?: { address: string; native: number; ts: number; low: boolean };
+  private lastWalletCheck = 0;
+  private async refreshWallet(): Promise<void> {
+    const t = this.d.trader;
+    if (!t || this.now() - this.lastWalletCheck < 60_000) return;
+    this.lastWalletCheck = this.now();
+    try {
+      const native = await t.nativeBalance();
+      this.wallet = { address: t.address, native, ts: this.now(), low: native < GAS_RESERVE_HSK + 0.005 };
+    } catch {
+      // keep the last known value
     }
   }
 
   async checkExits(): Promise<void> {
     this.rollDay();
+    await this.refreshWallet();
     const t = this.now();
     const last = this.equityHistory[this.equityHistory.length - 1];
     if (!last || t - last.ts >= 10_000) {
@@ -214,6 +242,26 @@ export class Desk extends EventEmitter {
     return outcome;
   }
 
+  private lastVisitorTs = 0;
+
+  /**
+   * A trade suggested by a public visitor. Smaller (half the per-trade limit), one per VISITOR_COOLDOWN_MS
+   * across all visitors, and it still needs the risk officer and every risk rule to pass.
+   */
+  visitorSuggestion(side: "buy" | "sell", marketId: string, sizeQuote: number): Promise<string> {
+    return this.exclusive(async () => {
+      const wait = this.lastVisitorTs + VISITOR_COOLDOWN_MS - this.now();
+      if (wait > 0) return `The desk takes one visitor suggestion every ${VISITOR_COOLDOWN_MS / 60_000} minutes. Try again in ${Math.ceil(wait / 1000)} s.`;
+      this.lastVisitorTs = this.now();
+      const cap = this.d.settings.get().maxTradeQuote * 0.5;
+      const size = Math.min(sizeQuote, cap);
+      const round = ++this.round;
+      const proposal: Proposal = { action: side, marketId, sizeQuote: size, confidence: 0.5, reason: `suggested by a visitor: ${side} ${size} ${this.portfolio.quoteSymbol} of ${marketId}${size < sizeQuote ? ` (cut from ${sizeQuote} to the visitor cap)` : ""}`, source: "visitor" };
+      this.emitEvent({ type: "proposal", round, proposal });
+      return this.review(proposal, round);
+    });
+  }
+
   /** Chat orders go through the risk officer and the risk engine like any other. */
   chatOrder(side: "buy" | "sell", marketId: string, sizeQuote: number): Promise<string> {
     return this.exclusive(async () => {
@@ -247,8 +295,16 @@ export class Desk extends EventEmitter {
       notionalQuote: side === "buy" ? amountIn : amountIn * price,
       reason: p.reason,
       origin: p.source,
-      riskReducing: riskReducing || (side === "sell" && p.source !== "chat"),
+      riskReducing: riskReducing || (side === "sell" && p.source !== "chat" && p.source !== "visitor"),
     };
+
+    // Out of gas: say so plainly (with where to send testnet HSK) instead of sending a doomed transaction.
+    if (this.d.trader && this.wallet?.low) {
+      const msg = `wallet ${this.d.trader.address} is low on HSK for gas (${this.wallet.native.toFixed(4)}). Send testnet HSK from https://faucet.hsk.xyz`;
+      this.emitEvent({ type: "blocked", round, check: { ok: false, rule: "gas", reason: msg }, order });
+      this.remember({ proposal: p, review, outcome: `blocked by gas: ${msg}` }, round);
+      return `blocked by gas: ${msg}`;
+    }
 
     const reader = this.d.trader?.reader ?? this.d.reader;
     let quote;

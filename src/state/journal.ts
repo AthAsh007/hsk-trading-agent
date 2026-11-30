@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
 
 export interface JournalEntry<T = unknown> {
@@ -24,10 +24,23 @@ export class Journal {
   private seq = 0;
   private cache: JournalEntry[] = [];
 
-  constructor(readonly path: string) {
+  /** Set when a damaged journal was moved aside at startup (archive mode). */
+  recovered?: { archivedTo: string; line?: number; reason?: string; lastGoodHash?: string };
+
+  /**
+   * onCorrupt "throw" (mainnet): refuse to start so a human looks. "archive" (paper/testnet): move the damaged
+   * file aside, start a new chain, and record where the old one went and its last good hash.
+   */
+  constructor(readonly path: string, onCorrupt: "throw" | "archive" = "throw") {
     mkdirSync(dirname(path), { recursive: true });
     if (existsSync(path)) {
       const res = Journal.verifyFile(path);
+      if (!res.ok && onCorrupt === "archive") {
+        const archivedTo = `${path}.broken-${Date.now()}`;
+        renameSync(path, archivedTo);
+        this.recovered = { archivedTo, line: res.line, reason: res.reason, lastGoodHash: res.entries.at(-1)?.hash };
+        return;
+      }
       if (!res.ok) throw new Error(`journal ${path} failed verification at line ${res.line}: ${res.reason}. Move it aside to start fresh.`);
       this.cache = res.entries;
       const last = this.cache[this.cache.length - 1];

@@ -10,7 +10,8 @@ import type { Ceilings, Settings } from "../types";
 export class SettingsStore {
   private s: Settings;
 
-  constructor(readonly path: string, readonly ceilings: Ceilings, defaultTargets: string[], validTargets: string[]) {
+  /** failSafe (mainnet): an unreadable file starts with the kill switch on. Otherwise defaults are used so the desk keeps running. */
+  constructor(readonly path: string, readonly ceilings: Ceilings, defaultTargets: string[], validTargets: string[], failSafe = true) {
     mkdirSync(dirname(path), { recursive: true });
     const base = presetSettings("medium", ceilings, defaultTargets);
     let loaded: Partial<Settings> = {};
@@ -19,7 +20,7 @@ export class SettingsStore {
         loaded = JSON.parse(readFileSync(path, "utf8"));
       } catch {
         // Unreadable file: fail safe. Start with the kill switch on so a human has to look.
-        loaded = { killSwitch: true, paused: true, pauseReason: "settings file was unreadable" };
+        loaded = failSafe ? { killSwitch: true, paused: true, pauseReason: "settings file was unreadable" } : {};
       }
     }
     const merged = { ...base, ...loaded } as Settings;

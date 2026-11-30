@@ -69,8 +69,8 @@ test("config: OpenRouter free models first, then Tenzro; a provider without a ke
   assert.equal(loadConfig({ OPENROUTER_API_KEY: "k", TENZRO_API_KEY: "t", LLM_ORDER: "tenzro,openrouter" }).llmRoutes[0].provider, "tenzro");
 });
 
-test("config refuses a public dashboard without a long token", () => {
-  assert.throws(() => loadConfig({ HOST: "0.0.0.0" }), /DASHBOARD_TOKEN/);
+test("config: public dashboard is allowed, but an owner token must be long", () => {
+  assert.doesNotThrow(() => loadConfig({ HOST: "0.0.0.0" }));
   assert.throws(() => loadConfig({ HOST: "0.0.0.0", DASHBOARD_TOKEN: "short" }), /DASHBOARD_TOKEN/);
   assert.doesNotThrow(() => loadConfig({ HOST: "0.0.0.0", DASHBOARD_TOKEN: "x".repeat(32) }));
   assert.doesNotThrow(() => loadConfig({ HOST: "127.0.0.1" }));

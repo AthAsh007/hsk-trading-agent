@@ -108,6 +108,8 @@ const EnvSchema = z.object({
   HOST: z.string().default("127.0.0.1"),
   PORT: num(8787),
   DASHBOARD_TOKEN: z.string().optional(),
+  // Behind Dokploy/Traefik: read the visitor address from X-Forwarded-For for rate limits.
+  TRUST_PROXY: bool,
   DATA_DIR: z.string().default("./data"),
   PAPER_START_QUOTE: num(1000),
   POLL_INTERVAL_SEC: num(15),
@@ -158,6 +160,7 @@ export interface Config {
   host: string;
   port: number;
   dashboardToken?: string;
+  trustProxy: boolean;
   dataDir: string;
   paperStartQuote: number;
   pollIntervalSec: number;
@@ -216,10 +219,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       throw new Error(`MODE=mainnet refuses to start: HARD_MAX_TRADE_QUOTE is above ${MAINNET_ABSOLUTE_MAX_TRADE}.`);
   }
 
-  // A dashboard reachable from outside this machine can change limits and place orders: require a real token.
-  const localOnly = ["127.0.0.1", "localhost", "::1"].includes(e.HOST);
-  if (!localOnly && (e.DASHBOARD_TOKEN ?? "").length < 24)
-    throw new Error(`HOST=${e.HOST} exposes the dashboard: set DASHBOARD_TOKEN to a random string of 24+ characters (e.g. openssl rand -hex 24).`);
+  // Visitors can watch, ask and suggest; only the owner token can change limits, pause or kill.
+  // A short owner token is easy to guess, so refuse it.
+  if (e.DASHBOARD_TOKEN && e.DASHBOARD_TOKEN.length < 24)
+    throw new Error("DASHBOARD_TOKEN must be 24+ random characters (e.g. openssl rand -hex 24), or empty for no owner access over the web.");
 
   // Project rule: OpenRouter is used with free models only (the key shares credit with other work).
   const paid = list(e.OPENROUTER_MODELS).filter((m) => !isFreeOpenRouterModel(m));
@@ -250,6 +253,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     host: e.HOST,
     port: e.PORT,
     dashboardToken: e.DASHBOARD_TOKEN || undefined,
+    trustProxy: e.TRUST_PROXY,
     dataDir: e.DATA_DIR,
     paperStartQuote: e.PAPER_START_QUOTE,
     pollIntervalSec: Math.max(5, e.POLL_INTERVAL_SEC),

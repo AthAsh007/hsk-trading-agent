@@ -86,19 +86,56 @@ export interface ChatDeps {
 
 const fmt = (n: number, d = 2) => (Math.abs(n) >= 1000 ? n.toFixed(0) : n.toFixed(d));
 
-export async function handleChat(text: string, deps: ChatDeps, by = "dashboard"): Promise<string> {
+export type Role = "admin" | "public";
+
+/** What a visitor without the owner token may do. Everything else (limits, pause, kill, targets) is owner-only. */
+const PUBLIC_COMMANDS = new Set<ChatIntent["command"]>(["help", "status", "positions", "pnl", "trades", "why", "buy", "sell", "chat"]);
+
+/** Shared budget for model calls from public chat, so visitors cannot use up the free model quota the desk needs. */
+const publicLlm = { windowStart: 0, used: 0, max: 30, windowMs: 10 * 60_000 };
+function publicLlmAllowed(now = Date.now()): boolean {
+  if (now - publicLlm.windowStart > publicLlm.windowMs) {
+    publicLlm.windowStart = now;
+    publicLlm.used = 0;
+  }
+  if (publicLlm.used >= publicLlm.max) return false;
+  publicLlm.used++;
+  return true;
+}
+
+function stateSummary(deps: ChatDeps): string {
+  const pv = deps.desk.view();
+  const s = deps.settings.get();
+  const d = deps.desk.lastDecision;
+  return JSON.stringify({
+    equity: Number(pv.equity.toFixed(4)), currency: pv.quoteSymbol, dayPnl: Number(pv.dayPnl.toFixed(4)), totalPnl: Number(pv.totalPnl.toFixed(4)),
+    positions: pv.positions.map((p) => ({ id: p.marketId, qty: Number(p.qty.toPrecision(5)), unrealizedPct: Number(p.unrealizedPct.toFixed(2)) })),
+    riskLevel: s.riskLevel, maxTrade: s.maxTradeQuote, paused: s.paused, markets: deps.marketIds,
+    lastDecision: d ? { analyst: `${d.proposal.action} ${d.proposal.marketId ?? ""}: ${d.proposal.reason}`, riskOfficer: d.review ? `${d.review.verdict}: ${d.review.reason}` : null, outcome: d.outcome } : null,
+  });
+}
+
+export async function handleChat(text: string, deps: ChatDeps, by = "dashboard", role: Role = "admin"): Promise<string> {
   const lang = detectLang(text);
+  const ko = lang === "ko";
   let intent = parseCommand(text);
-  if (!intent && deps.llm.enabled) {
+  if (!intent && deps.llm.enabled && (role === "admin" || publicLlmAllowed())) {
     try {
-      const r = ChatIntent.safeParse(await deps.llm.json(INTENT_SYSTEM, text, deps.model));
+      const sys = INTENT_SYSTEM + (role === "public" ? `
+The user is a visitor. For questions, use command "chat" and answer in reply (2-4 plain sentences, in the user's language) using this desk state: ${stateSummary(deps)}` : "");
+      const r = ChatIntent.safeParse(await deps.llm.json(sys, text, deps.model));
       if (r.success) intent = r.data;
     } catch {
       // fall through to help
     }
   }
-  if (!intent) return lang === "ko" ? "명령을 이해하지 못했습니다. 'help' 또는 '도움말'을 입력하세요." : "I didn't get that. Type 'help' for commands.";
-  return run(intent, deps, lang, by);
+  if (!intent) return ko ? "명령을 이해하지 못했습니다. 'help' 또는 '도움말'을 입력하세요." : "I didn't get that. Type 'help' for commands.";
+  if (role === "public" && !PUBLIC_COMMANDS.has(intent.command)) {
+    return ko
+      ? "이 명령은 데스크 운영자만 사용할 수 있습니다. 상태, 이유, 포지션을 묻거나 '매수 SWA 0.005'처럼 거래를 제안해 보세요."
+      : "Only the desk owner can do that. You can ask questions (status, why, positions) or suggest a trade, e.g. 'buy SWA 0.005'.";
+  }
+  return run(intent, deps, lang, by, role);
 }
 
 function change(deps: ChatDeps, patch: Partial<Settings>, by: string): { settings: Settings; capped: string[] } {
@@ -108,7 +145,7 @@ function change(deps: ChatDeps, patch: Partial<Settings>, by: string): { setting
   return r;
 }
 
-async function run(i: ChatIntent, deps: ChatDeps, lang: Lang, by: string): Promise<string> {
+async function run(i: ChatIntent, deps: ChatDeps, lang: Lang, by: string, role: Role = "admin"): Promise<string> {
   const ko = lang === "ko";
   const { desk } = deps;
   const pv = desk.view();
@@ -117,6 +154,10 @@ async function run(i: ChatIntent, deps: ChatDeps, lang: Lang, by: string): Promi
 
   switch (i.command) {
     case "help":
+      if (role === "public")
+        return ko
+          ? "누구나 사용 가능: 상태, 포지션, 손익, 거래, 이유, 자유 질문, 거래 제안 (예: 매수 SWA 0.005). 제안은 분석가, 리스크 담당, 리스크 엔진을 모두 통과해야 체결됩니다."
+          : "Anyone can: ask status, positions, pnl, trades, why, or any question in plain English or Korean, and suggest a trade (e.g. buy SWA 0.005). A suggestion trades only if the risk officer and every risk rule approve it.";
       return ko
         ? "명령: 상태, 포지션, 손익, 거래, 이유, 크기 50, 빈도 120, 손절 5, 리스크 낮음|보통|높음, 자산 HSK,ETH, 매수 HSK 20, 매도 HSK 20, 정지, 재개, 긴급정지, 긴급해제, 실행"
         : "Commands: status, positions, pnl, trades, why, size 50, freq 120, cooldown 300, trades 4, stop 5, tp 8, slippage 50, loss 30, risk low|medium|high, assets HSK,ETH, buy HSK 20, sell HSK 20, pause, resume, kill, unkill, run";
@@ -195,7 +236,7 @@ async function run(i: ChatIntent, deps: ChatDeps, lang: Lang, by: string): Promi
       const id = (i.assets?.[0] ?? "").toUpperCase().replace(/^W(HSK|ETH|BTC)$/, "$1");
       const v = Number(i.value);
       if (!deps.marketIds.includes(id) || !(v > 0)) return ko ? "예: 매수 HSK 20" : `Format: ${i.command} HSK 20 (amount in ${cur})`;
-      const out = await desk.chatOrder(i.command, id, v);
+      const out = role === "public" ? await desk.visitorSuggestion(i.command, id, v) : await desk.chatOrder(i.command, id, v);
       return out;
     }
     case "run":

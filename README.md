@@ -55,16 +55,35 @@ Testnet: create a throwaway wallet, fund it with testnet HSK, set `MODE=testnet`
 
 Telegram: create a bot with BotFather, set `TELEGRAM_BOT_TOKEN`, message the bot once to get your chat id, add it to `TELEGRAM_ALLOWED_CHAT_IDS`, restart. Any other chat is refused.
 
+## Public page: anyone can use it, nobody can stop it
+
+The dashboard is open to everyone. Visitors (no token) can:
+
+- watch prices, the live desk debate, positions, P&L and every trade with its explorer link
+- ask the desk anything in English or Korean ("why did you buy?", "지금 포지션 알려줘")
+- suggest a trade (`buy SWA 0.005`). A suggestion is capped at half the per-trade limit, the desk takes one every 3 minutes from all visitors together, and it trades only if the risk officer and every risk rule approve it
+
+Only the owner (`?token=` with `DASHBOARD_TOKEN`) can change limits, risk level or targets, pause, resume, or use the kill switch.
+
+What keeps it running:
+
+- per-visitor rate limits on chat (8 a minute) and reads, a cap on live connections, a shared budget for visitors' model calls
+- the daily-loss pause lifts by itself at the next UTC day (owner pauses and the kill switch don't)
+- a watchdog exits the process if prices stop for 5 minutes, so Docker restarts it; stray errors are logged instead of crashing it
+- models fall back from OpenRouter free models to Tenzro to rules
+- on testnet, a damaged journal or settings file is moved aside instead of blocking the start (on mainnet it still stops for a human)
+- when the wallet is low on gas the page shows its address and the faucet link, so anyone can top it up
+
 ## Deploy on a VPS with Dokploy
 
 The repo includes a `Dockerfile` (Bun 1.4.4, runs as a non-root user, health check on `/healthz`) and a `docker-compose.yml`.
 
 1. In Dokploy, create a project, then an **Application**. Source: this GitHub repo, branch `main`.
 2. Build type: **Dockerfile** (path `./Dockerfile`).
-3. **Environment**: paste the variables from your `.env` (mode, wallet key, model keys, limits). Add `DASHBOARD_TOKEN` with a random value of 24+ characters (`openssl rand -hex 24`). `HOST`, `PORT` and `DATA_DIR` are already set in the image. The app refuses to start with an exposed dashboard and no token.
+3. **Environment**: paste the variables from your `.env` (mode, wallet key, model keys, limits). Add `DASHBOARD_TOKEN` with a random value of 24+ characters (`openssl rand -hex 24`): it is your owner key. `HOST`, `PORT`, `DATA_DIR` and `TRUST_PROXY` are already set in the image.
 4. **Mounts**: add a **Volume** mount (not a bind mount) at `/app/data`. The journal, settings and kill switch live there and must survive redeploys.
 5. **Domains**: add a domain with container port `8787` and HTTPS on.
-6. Deploy, then open `https://your-domain/?token=YOUR_TOKEN`.
+6. Deploy. Share `https://your-domain/` with anyone. Open `https://your-domain/?token=YOUR_TOKEN` yourself for owner controls.
 
 Run exactly one instance. Two copies would trade twice and write two journals.
 

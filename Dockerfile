@@ -16,9 +16,9 @@ COPY public ./public
 RUN mkdir -p /app/data && chown -R bun:bun /app/data
 VOLUME ["/app/data"]
 
-# Listen on all interfaces inside the container. The app refuses to start this way unless
-# DASHBOARD_TOKEN is set to 24+ characters.
-ENV HOST=0.0.0.0 PORT=8787 DATA_DIR=/app/data
+# Public dashboard: visitors can watch, ask and suggest trades. Owner controls need DASHBOARD_TOKEN.
+# TRUST_PROXY: Dokploy's Traefik passes the visitor address in X-Forwarded-For (used for rate limits).
+ENV HOST=0.0.0.0 PORT=8787 DATA_DIR=/app/data TRUST_PROXY=true
 EXPOSE 8787
 
 USER bun
