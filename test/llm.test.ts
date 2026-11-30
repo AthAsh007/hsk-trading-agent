@@ -69,6 +69,13 @@ test("config: OpenRouter free models first, then Tenzro; a provider without a ke
   assert.equal(loadConfig({ OPENROUTER_API_KEY: "k", TENZRO_API_KEY: "t", LLM_ORDER: "tenzro,openrouter" }).llmRoutes[0].provider, "tenzro");
 });
 
+test("config refuses a public dashboard without a long token", () => {
+  assert.throws(() => loadConfig({ HOST: "0.0.0.0" }), /DASHBOARD_TOKEN/);
+  assert.throws(() => loadConfig({ HOST: "0.0.0.0", DASHBOARD_TOKEN: "short" }), /DASHBOARD_TOKEN/);
+  assert.doesNotThrow(() => loadConfig({ HOST: "0.0.0.0", DASHBOARD_TOKEN: "x".repeat(32) }));
+  assert.doesNotThrow(() => loadConfig({ HOST: "127.0.0.1" }));
+});
+
 test("config refuses paid OpenRouter models", () => {
   assert.throws(() => loadConfig({ OPENROUTER_API_KEY: "k", OPENROUTER_MODELS: "openai/gpt-4o-mini,openrouter/free" }), /free models/);
   assert.doesNotThrow(() => loadConfig({ OPENROUTER_API_KEY: "k", OPENROUTER_MODELS: "google/gemma-4-31b-it:free,openrouter/free" }));

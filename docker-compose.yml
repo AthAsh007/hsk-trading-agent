@@ -1,0 +1,20 @@
+# For Dokploy "Compose" deployments or plain `docker compose up -d` on a VPS.
+# Secrets come from the environment (Dokploy's Environment tab writes them to .env), never from this file.
+services:
+  desk:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8787"
+      DATA_DIR: /app/data
+    volumes:
+      - desk-data:/app/data
+    ports:
+      # Remove this line when Dokploy's domain routing (Traefik) serves the dashboard.
+      - "127.0.0.1:8787:8787"
+
+volumes:
+  desk-data:

@@ -216,6 +216,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       throw new Error(`MODE=mainnet refuses to start: HARD_MAX_TRADE_QUOTE is above ${MAINNET_ABSOLUTE_MAX_TRADE}.`);
   }
 
+  // A dashboard reachable from outside this machine can change limits and place orders: require a real token.
+  const localOnly = ["127.0.0.1", "localhost", "::1"].includes(e.HOST);
+  if (!localOnly && (e.DASHBOARD_TOKEN ?? "").length < 24)
+    throw new Error(`HOST=${e.HOST} exposes the dashboard: set DASHBOARD_TOKEN to a random string of 24+ characters (e.g. openssl rand -hex 24).`);
+
   // Project rule: OpenRouter is used with free models only (the key shares credit with other work).
   const paid = list(e.OPENROUTER_MODELS).filter((m) => !isFreeOpenRouterModel(m));
   if (e.OPENROUTER_API_KEY && paid.length) throw new Error(`OPENROUTER_MODELS may only list free models (ending in ":free", or "openrouter/free"). Remove: ${paid.join(", ")}`);

@@ -55,6 +55,21 @@ Testnet: create a throwaway wallet, fund it with testnet HSK, set `MODE=testnet`
 
 Telegram: create a bot with BotFather, set `TELEGRAM_BOT_TOKEN`, message the bot once to get your chat id, add it to `TELEGRAM_ALLOWED_CHAT_IDS`, restart. Any other chat is refused.
 
+## Deploy on a VPS with Dokploy
+
+The repo includes a `Dockerfile` (Bun 1.4.4, runs as a non-root user, health check on `/healthz`) and a `docker-compose.yml`.
+
+1. In Dokploy, create a project, then an **Application**. Source: this GitHub repo, branch `main`.
+2. Build type: **Dockerfile** (path `./Dockerfile`).
+3. **Environment**: paste the variables from your `.env` (mode, wallet key, model keys, limits). Add `DASHBOARD_TOKEN` with a random value of 24+ characters (`openssl rand -hex 24`). `HOST`, `PORT` and `DATA_DIR` are already set in the image. The app refuses to start with an exposed dashboard and no token.
+4. **Mounts**: add a **Volume** mount (not a bind mount) at `/app/data`. The journal, settings and kill switch live there and must survive redeploys.
+5. **Domains**: add a domain with container port `8787` and HTTPS on.
+6. Deploy, then open `https://your-domain/?token=YOUR_TOKEN`.
+
+Run exactly one instance. Two copies would trade twice and write two journals.
+
+Without Dokploy: `cp .env.example .env`, edit it, then `docker compose up -d`. The compose file publishes the dashboard on `127.0.0.1:8787` only; reach it with an SSH tunnel.
+
 ## Risk model
 
 Hard ceilings come from `.env`. Runtime settings (changed by chat or by the low / medium / high presets) are always clamped inside them. The engine checks, in order:
