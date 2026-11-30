@@ -175,8 +175,8 @@ function evHtml(e) {
   if (e.type === "proposal") {
     const p = e.proposal;
     const who = p.source === "stop-loss" || p.source === "take-profit" ? "Exit rule" : p.source === "chat" ? "Chat order" : LABEL.proposal;
-    body = `<div class="who">${who}</div><b>${esc(p.action.toUpperCase())}${p.marketId ? " " + esc(p.marketId) : ""}${p.sizeQuote ? " " + num(p.sizeQuote) + " " + cur : ""}</b> <span class="sub">conf ${num(p.confidence)}</span><br>${esc(p.reason)}`;
-  } else if (e.type === "review") body = `<div class="who">${LABEL.review}</div><b>${esc(e.review.verdict.toUpperCase())}${e.review.verdict === "shrink" ? " to " + num(e.review.sizeQuote) : ""}</b><br>${esc(e.review.reason)}`;
+    body = `<div class="who">${who}</div><b>${esc(p.action.toUpperCase())}${p.marketId ? " " + esc(p.marketId) : ""}${p.sizeQuote ? " " + num(p.sizeQuote) + " " + cur : ""}</b> <span class="sub">conf ${num(p.confidence)} · ${esc(p.model || p.source)}</span><br>${esc(p.reason)}`;
+  } else if (e.type === "review") body = `<div class="who">${LABEL.review}</div><b>${esc(e.review.verdict.toUpperCase())}${e.review.verdict === "shrink" ? " to " + num(e.review.sizeQuote) : ""}</b> <span class="sub">${esc(e.review.model || e.review.source)}</span><br>${esc(e.review.reason)}`;
   else if (e.type === "blocked") body = `<div class="who">${LABEL.blocked}</div><b>BLOCKED · ${esc(e.check.rule)}</b><br>${esc(e.check.reason)}`;
   else if (e.type === "order") body = `<div class="who">${LABEL.order}</div>${esc(e.order.side)} ${sig(e.order.amountIn)} in · expect ${sig(e.quote.amountOut)} out · min ${sig(e.minOut)} · cost ${num(e.quote.impactBps, 1)} bps (${esc(e.quote.source)})`;
   else if (e.type === "fill") body = `<div class="who">${LABEL.fill}</div><b>FILLED</b> ${esc(e.fill.side)} ${sig(e.fill.baseQty)} ${esc(e.fill.marketId)} @ ${sig(e.fill.price, 6)}${e.fill.txHash ? ` · <a target="_blank" rel="noopener" href="${esc(state?.explorer)}/tx/${esc(e.fill.txHash)}">tx</a>` : " · paper"}`;
