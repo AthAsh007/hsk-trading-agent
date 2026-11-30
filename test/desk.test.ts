@@ -109,3 +109,58 @@ test("LLM desk: invalid analyst output holds; officer veto stops the trade", asy
   assert.match(desk.lastDecision!.outcome, /vetoed/);
   assert.equal(journal.entries("fill").length, 0);
 });
+
+test("live: deposits and withdrawals change equity but not profit; gas counts as a cost; a restart replays it", async () => {
+  const { config, feed, journal, settings, desk } = setup();
+  const quote = config.markets[0].quote;
+  const hsk = config.markets.find((m) => m.id === "HSK")!;
+  // Fake wallet. Its "WHSK" is the quote token, so native HSK above the gas reserve counts as cash.
+  const bal: Record<string, number> = { [quote.address]: 100, [hsk.base.address]: 0 };
+  let native = 1.02;
+  const trader = {
+    address: "0x0000000000000000000000000000000000000001",
+    network: { whsk: quote.address },
+    tokenBalance: async (a: string) => bal[a] ?? 0,
+    nativeBalance: async () => native,
+  } as any;
+  (desk.d as any).trader = trader;
+  await feed.pollOnce();
+  await desk.restore();
+  assert.equal(desk.view().equity, 101);
+  assert.equal(desk.view().totalPnl, 0);
+
+  bal[quote.address] += 50; // deposit
+  let s = await desk.reconcile();
+  assert.deepEqual(s.map((x) => x.kind), ["deposit"]);
+  assert.ok(Math.abs(desk.view().equity - 151) < 1e-9);
+  assert.ok(Math.abs(desk.view().totalPnl) < 1e-9, "a deposit is not profit");
+  assert.ok(Math.abs(desk.view().dayPnl) < 1e-9);
+
+  native -= 0.001; // gas for a swap
+  s = await desk.reconcile();
+  assert.deepEqual(s.map((x) => x.kind), ["gas"]);
+  assert.ok(Math.abs(desk.view().totalPnl + 0.001) < 1e-9, "gas is a cost");
+
+  bal[quote.address] -= 30; // withdrawal
+  s = await desk.reconcile();
+  assert.deepEqual(s.map((x) => x.kind), ["withdrawal"]);
+  assert.ok(Math.abs(desk.view().totalPnl + 0.001) < 1e-9, "a withdrawal is not a loss");
+
+  bal[hsk.base.address] = 100; // someone sends 100 HSK tokens
+  s = await desk.reconcile();
+  assert.deepEqual(s.map((x) => x.kind), ["deposit"]);
+  assert.equal(desk.view().positions[0].marketId, "HSK");
+  assert.ok(Math.abs(desk.view().totalPnl + 0.001) < 1e-9);
+
+  assert.deepEqual(await desk.reconcile(), [], "nothing changed, nothing recorded");
+  const before = desk.view();
+
+  // Restart: rebuilt from the journal, matches the wallet, so no new entries.
+  const desk2 = new Desk({ ...desk.d, journal: new Journal(journal.path), settings, trader });
+  await desk2.restore();
+  const after = desk2.view();
+  assert.ok(Math.abs(after.equity - before.equity) < 1e-9);
+  assert.ok(Math.abs(after.totalPnl - before.totalPnl) < 1e-9);
+  assert.equal(new Journal(journal.path).entries("balance_sync").length, 4);
+  assert.equal(Journal.verifyFile(journal.path).ok, true);
+});

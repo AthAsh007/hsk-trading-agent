@@ -7,7 +7,7 @@ import type { Config } from "../config";
 import type { MarketFeed } from "../market/feed";
 import { checkOrder, exitProposals } from "../risk/engine";
 import type { Journal } from "../state/journal";
-import { paperFill, type InitData, Portfolio } from "../state/portfolio";
+import { paperFill, type BalanceSync, type InitData, Portfolio } from "../state/portfolio";
 import type { SettingsStore } from "../state/settings";
 import type { DeskEvent, Fill, LlmClient, Order, PortfolioView, Proposal, RiskReview } from "../types";
 import { deskContext, llmAnalyst, llmRiskOfficer } from "./agents";
@@ -27,6 +27,8 @@ export interface DeskDeps {
 /** Pause reason set by the daily loss rule; only this kind of pause lifts by itself at the next UTC day. */
 export const DAILY_LOSS_PAUSE = "daily loss limit reached";
 export const VISITOR_COOLDOWN_MS = 3 * 60_000;
+/** A drop in WHSK cash up to this size (HSK) between two wallet checks is treated as gas; anything larger is a withdrawal. */
+export const GAS_DRIFT_MAX = 0.005;
 
 const shortErr = (err: unknown) => String((err as Error)?.message ?? err).slice(0, 120);
 
@@ -75,7 +77,10 @@ export class Desk extends EventEmitter {
           this.portfolio.day = dd.day;
           this.portfolio.dayStartEquity = dd.equity;
         }
+        if (e.type === "balance_sync") this.portfolio.sync(e.data as BalanceSync);
       }
+      // Money may have moved while the desk was offline (a deposit before a redeploy, for example).
+      await this.reconcile().catch((err) => this.emitEvent({ type: "error", round: this.round, message: `wallet check failed: ${shortErr(err)}` }));
       return;
     }
     const quote = this.d.config.markets[0].quote;
@@ -84,21 +89,71 @@ export class Desk extends EventEmitter {
       data = { cash: this.d.config.paperStartQuote, positions: [], quoteSymbol: quote.symbol };
     } else {
       // Live modes: start from what the wallet really holds, valued at the current pool price.
-      let cash = await this.d.trader.tokenBalance(quote.address, quote.decimals);
-      // If the quote token is WHSK, native HSK above the gas reserve also counts: the executor wraps it on demand.
-      if (quote.address.toLowerCase() === this.d.trader.network.whsk.toLowerCase()) {
-        cash += Math.max(0, (await this.d.trader.nativeBalance()) - GAS_RESERVE_HSK);
-      }
-      const positions = [];
-      for (const m of this.d.config.markets) {
-        const qty = await this.d.trader.tokenBalance(m.base.address, m.base.decimals);
-        const mark = this.marks()[m.id];
-        if (qty > 0 && mark) positions.push({ marketId: m.id, qty, avgCost: mark });
-      }
-      data = { cash, positions, quoteSymbol: quote.symbol };
+      const h = await this.walletHoldings();
+      const marks = this.marks();
+      const positions = this.d.config.markets.filter((m) => h.qty[m.id] > 0 && marks[m.id]).map((m) => ({ marketId: m.id, qty: h.qty[m.id], avgCost: marks[m.id] }));
+      data = { cash: h.cash, positions, quoteSymbol: quote.symbol };
     }
     this.portfolio.init(data, this.marks());
     j.append("init", { ...data, mode: this.d.config.mode, startEquity: this.portfolio.startEquity, wallet: this.d.trader?.address });
+  }
+
+  /** What the wallet really holds: quote cash and each base token. */
+  private async walletHoldings(): Promise<{ cash: number; qty: Record<string, number> }> {
+    const t = this.d.trader!;
+    const quote = this.d.config.markets[0].quote;
+    let cash = await t.tokenBalance(quote.address, quote.decimals);
+    // If the quote token is WHSK, native HSK above the gas reserve also counts: the executor wraps it on demand.
+    if (this.quoteIsWhsk()) cash += Math.max(0, (await t.nativeBalance()) - GAS_RESERVE_HSK);
+    const qty: Record<string, number> = {};
+    for (const m of this.d.config.markets) qty[m.id] = await t.tokenBalance(m.base.address, m.base.decimals);
+    return { cash, qty };
+  }
+
+  private quoteIsWhsk(): boolean {
+    return !!this.d.trader && this.d.config.markets[0].quote.address.toLowerCase() === this.d.trader.network.whsk.toLowerCase();
+  }
+
+  /**
+   * Live modes: compare the journal with the wallet and journal any difference, so the books always match the chain.
+   * Money in is a deposit and money out is a withdrawal: neither counts as profit or loss.
+   * A small drop in WHSK cash is gas, which is a real trading cost and does count.
+   * Runs inside the trade lock, so a swap is never half-counted.
+   */
+  async reconcile(): Promise<BalanceSync[]> {
+    if (!this.d.trader) return [];
+    const h = await this.walletHoldings();
+    const marks = this.marks();
+    const pf = this.portfolio;
+    const moved = (delta: number, ref: number) => Math.abs(delta) > Math.max(1e-9, Math.abs(ref) * 1e-6);
+    const syncs: BalanceSync[] = [];
+
+    const dq = h.cash - pf.cash;
+    if (moved(dq, pf.cash)) {
+      const gas = dq < 0 && this.quoteIsWhsk() && -dq <= GAS_DRIFT_MAX;
+      syncs.push({ kind: gas ? "gas" : dq > 0 ? "deposit" : "withdrawal", quote: dq, base: {}, value: dq });
+    }
+    for (const m of this.d.config.markets) {
+      const price = marks[m.id];
+      if (!price) continue; // value unknown until the first price arrives; checked again next time
+      const have = pf.position(m.id)?.qty ?? 0;
+      const d = (h.qty[m.id] ?? 0) - have;
+      if (moved(d, have)) syncs.push({ kind: d > 0 ? "deposit" : "withdrawal", quote: 0, base: { [m.id]: { qty: d, price } }, value: d * price });
+    }
+
+    const cur = pf.quoteSymbol;
+    for (const s of syncs) {
+      pf.sync(s);
+      this.d.journal.append("balance_sync", s);
+      if (s.kind === "gas") continue; // journaled; too frequent to announce
+      const what = s.quote ? `${Math.abs(s.quote).toPrecision(4)} ${cur}` : Object.entries(s.base).map(([id, b]) => `${Math.abs(b.qty).toPrecision(4)} ${id}`).join(", ");
+      this.emitEvent({
+        type: "note",
+        round: this.round,
+        message: `${s.kind === "deposit" ? "Deposit" : "Withdrawal"} of ${what} found in the wallet. Equity is adjusted; profit and loss are not affected.`,
+      });
+    }
+    return syncs;
   }
 
   private emitEvent(e: DeskEvent): void {
@@ -159,8 +214,9 @@ export class Desk extends EventEmitter {
     try {
       const native = await t.nativeBalance();
       this.wallet = { address: t.address, native, ts: this.now(), low: native < GAS_RESERVE_HSK + 0.005 };
+      await this.reconcile();
     } catch {
-      // keep the last known value
+      // keep the last known value; the next check tries again
     }
   }
 

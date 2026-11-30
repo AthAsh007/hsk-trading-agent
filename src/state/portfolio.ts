@@ -9,6 +9,21 @@ export interface InitData {
 }
 
 /**
+ * The wallet changed outside the desk's own trades.
+ * deposit / withdrawal: equity and the starting values move together, so profit is unchanged.
+ * gas: cash goes down and the starting values stay, so gas counts as a trading cost.
+ */
+export interface BalanceSync {
+  kind: "deposit" | "withdrawal" | "gas";
+  /** Quote cash added (positive) or removed (negative). */
+  quote: number;
+  /** Base tokens added or removed, with the mark price used to value them. */
+  base: Record<string, { qty: number; price: number }>;
+  /** Total value of the change in quote units. */
+  value: number;
+}
+
+/**
  * Cash and positions in one quote currency, average-cost accounting.
  * Built only from journal entries ("init", "fill", "day_start"), so every number shown is traceable.
  */
@@ -48,6 +63,23 @@ export class Portfolio {
     if (p.qty > DUST) this.positions.set(f.marketId, p);
     else this.positions.delete(f.marketId);
     this.fills.push(f);
+  }
+
+  /** Apply a wallet change that did not come from a fill. See BalanceSync. */
+  sync(s: BalanceSync): void {
+    this.cash += s.quote;
+    for (const [id, b] of Object.entries(s.base)) {
+      const p = this.positions.get(id) ?? { marketId: id, qty: 0, avgCost: 0 };
+      // Deposited tokens enter at the mark price, so they carry no profit or loss on arrival.
+      if (b.qty > 0) p.avgCost = (p.qty * p.avgCost + b.qty * b.price) / (p.qty + b.qty);
+      p.qty += b.qty;
+      if (p.qty > DUST) this.positions.set(id, p);
+      else this.positions.delete(id);
+    }
+    if (s.kind !== "gas") {
+      this.startEquity += s.value;
+      this.dayStartEquity += s.value;
+    }
   }
 
   position(id: string): Position | undefined {

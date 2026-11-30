@@ -6,3 +6,6 @@ data/
 # internal notes, not for the public repo
 HANDOFF.md
 BUILD_BRIEF.md
+
+# local-only secrets and tools
+.secrets/

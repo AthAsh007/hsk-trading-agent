@@ -7,3 +7,4 @@ node_modules
 HANDOFF.md
 BUILD_BRIEF.md
 *.log
+.secrets
