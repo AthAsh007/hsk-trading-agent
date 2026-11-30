@@ -29,7 +29,7 @@ async function main(): Promise<void> {
   const journal = new Journal(join(dataDir, "journal.jsonl"));
   const ids = config.markets.map((m) => m.id);
   const settings = new SettingsStore(join(dataDir, "settings.json"), config.ceilings, config.defaultTargets, ids);
-  const llm = new ChatClient({ ...config.llm, appTitle: config.teamName });
+  const llm = new ChatClient(config.llmRoutes, config.teamName);
 
   const desk = new Desk({ config, feed, reader, trader, journal, settings, llm });
   await desk.restore();
@@ -52,7 +52,7 @@ async function main(): Promise<void> {
   desk.start();
 
   const s = settings.get();
-  log(`${config.teamName} | mode ${config.mode} | ${trader ? `wallet ${trader.address}` : "paper wallet"} | desk ${llm.enabled ? `LLM ${llm.label}, rules if all fail` : `rule-based (no ${config.llm.provider} key)`}`);
+  log(`${config.teamName} | mode ${config.mode} | ${trader ? `wallet ${trader.address}` : "paper wallet"} | desk ${llm.enabled ? `LLM ${llm.label}, rules if all fail` : "rule-based (no model key)"}`);
   log(`markets ${ids.join(", ")} | targets ${s.targets.join(", ")} | kill switch ${s.killSwitch ? "ON" : "off"} | dashboard http://${config.host}:${config.port}`);
 
   const shutdown = () => {

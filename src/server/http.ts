@@ -56,7 +56,7 @@ export function snapshotState(d: ServerDeps) {
     network: d.config.tradeNetwork?.name ?? `${d.config.priceNetwork.name} (prices only)`,
     explorer: (d.config.tradeNetwork ?? d.config.priceNetwork).explorer,
     wallet: d.walletAddress,
-    llm: d.llm.enabled ? `${d.llm.label} (rules if all fail)` : `rules (no ${d.config.llm.provider} key)`,
+    llm: d.llm.enabled ? `${d.llm.label} (rules if all fail)` : "rules (no model key)",
     settings: s,
     ceilings: d.config.ceilings,
     portfolio: pv,

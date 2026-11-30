@@ -4,8 +4,8 @@ A trading agent for HSKSwap on HSK Chain, built as a desk of three seats instead
 
 | Seat | What it does | Can it trade? |
 |---|---|---|
-| Analyst (Qwen on Tenzro, or rules) | Reads pool prices, the Gate.io reference price, EMA, RSI and volatility, then proposes one trade or "hold" with its reasoning | No |
-| Risk officer (Qwen on Tenzro, or rules) | Challenges the proposal and approves, shrinks or vetoes it. It can never make a trade bigger | No |
+| Analyst (free models on OpenRouter or Tenzro, or rules) | Reads pool prices, the Gate.io reference price, EMA, RSI and volatility, then proposes one trade or "hold" with its reasoning | No |
+| Risk officer (free models on OpenRouter or Tenzro, or rules) | Challenges the proposal and approves, shrinks or vetoes it. It can never make a trade bigger | No |
 | Executor (code, no model) | Gets a fresh quote, runs the risk engine, sets `amountOutMinimum`, sends the swap, reports the fill | Only approved orders |
 
 Under all three sits a deterministic risk engine. It checks every order right before signing, including orders typed in chat and stop-loss exits. No model output can raise a limit or skip a check.
@@ -45,7 +45,7 @@ npm test
 npm start                 # dashboard on http://127.0.0.1:8787
 ```
 
-Paper mode needs nothing in `.env`. Add a `TENZRO_API_KEY` (from platform.tenzro.xyz) to switch the analyst and risk officer from rules to models. They run on Tenzro's Qwen models, `qwen3.8-27b` first and `qwen3.5-4b` next (set with `TENZRO_MODELS`). OpenRouter also works: set `LLM_PROVIDER=openrouter` and `OPENROUTER_API_KEY`. The default list puts a paid model first and `openrouter/free` last.
+Paper mode needs nothing in `.env`. Add `OPENROUTER_API_KEY` and/or `TENZRO_API_KEY` to switch the analyst and risk officer from rules to models. The default chain is OpenRouter free models (`baidu/ernie-5.5-flash-preview:free`, `openrouter/free`, `google/gemma-4-31b-it:free`, all $0), then Tenzro Qwen (`qwen3.8-27b`, `qwen3.5-4b`). Change it with `LLM_ORDER`, `OPENROUTER_MODELS` and `TENZRO_MODELS`.
 
 Model fallback: when a model has no capacity, runs out of credits or is rate limited, the next model in the list answers and the busy one is skipped for 5 minutes. If every model fails, the rule-based analyst and risk officer take that round, so the desk never stops for lack of a model. The dashboard shows which model made each call.
 

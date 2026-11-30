@@ -22,14 +22,15 @@ function fake(byModel: Record<string, [number, unknown]>) {
   return { asked, bodies };
 }
 const ok = (content: string): [number, unknown] => [200, { choices: [{ message: { content } }] }];
-const client = (models: string[]) => new ChatClient({ provider: "tenzro", baseUrl: "https://api.tenzro.xyz/v1", apiKey: "tzl_test", models, jsonMode: false });
+const route = (provider: string, model: string) => ({ provider, baseUrl: provider === "tenzro" ? "https://api.tenzro.xyz/v1" : "https://openrouter.ai/api/v1", apiKey: "k", model, jsonMode: provider !== "tenzro" });
+const client = (models: string[]) => new ChatClient(models.map((m) => route("tenzro", m)));
 
 test("no capacity on the first free model: the next one answers", async () => {
   const f = fake({ a: [503, { error: { code: "no_capacity", message: "not serving right now" } }], b: ok('{"x":1}') });
   const c = client(["a", "b"]);
   assert.deepEqual(await c.json("s", "u"), { x: 1 });
   assert.deepEqual(f.asked, ["a", "b"]);
-  assert.equal(c.lastModel, "b");
+  assert.equal(c.lastModel, "tenzro:b");
   // "a" is benched for a while: the next call goes straight to "b".
   await c.json("s", "u");
   assert.deepEqual(f.asked, ["a", "b", "b"]);
@@ -58,11 +59,27 @@ test("Tenzro gets no response_format (it rejects it); JSON is pulled out of plai
   assert.equal(f.bodies[0].response_format, undefined);
 });
 
-test("config: Tenzro is the default provider with the free model chain", () => {
-  const c = loadConfig({ TENZRO_API_KEY: "tzl_x" });
-  assert.equal(c.llm.provider, "tenzro");
-  assert.deepEqual(c.llm.models, ["qwen3.8-27b", "qwen3.5-4b"]);
-  assert.equal(c.llm.jsonMode, false);
-  const o = loadConfig({ LLM_PROVIDER: "openrouter", OPENROUTER_API_KEY: "k" });
-  assert.equal(o.llm.models.at(-1), "openrouter/free");
+test("config: OpenRouter free models first, then Tenzro; a provider without a key is skipped", () => {
+  const both = loadConfig({ OPENROUTER_API_KEY: "sk-or-x", TENZRO_API_KEY: "tzl_x" }).llmRoutes;
+  assert.deepEqual(both.map((r) => r.provider), ["openrouter", "openrouter", "openrouter", "tenzro", "tenzro"]);
+  assert.ok(both.filter((r) => r.provider === "openrouter").every((r) => r.model === "openrouter/free" || r.model.endsWith(":free")), "default OpenRouter models are all free");
+  assert.equal(both.find((r) => r.provider === "tenzro")!.jsonMode, false);
+  assert.deepEqual(loadConfig({ TENZRO_API_KEY: "tzl_x" }).llmRoutes.map((r) => r.model), ["qwen3.8-27b", "qwen3.5-4b"]);
+  assert.equal(loadConfig({}).llmRoutes.length, 0);
+  assert.equal(loadConfig({ OPENROUTER_API_KEY: "k", TENZRO_API_KEY: "t", LLM_ORDER: "tenzro,openrouter" }).llmRoutes[0].provider, "tenzro");
+});
+
+test("OpenRouter rate-limited (429 inside a 200 body) and then rejected key: Tenzro answers", async () => {
+  const seen: string[] = [];
+  globalThis.fetch = (async (url: string, init: { body: string }) => {
+    const m = JSON.parse(init.body).model;
+    seen.push(m);
+    if (url.includes("openrouter") && m === "free-a") return new Response(JSON.stringify({ error: { code: 429, message: "temporarily rate-limited upstream" } }), { status: 200 });
+    if (url.includes("openrouter")) return new Response(JSON.stringify({ error: { code: 401, message: "bad key" } }), { status: 401 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: "{\"ok\":true}" } }] }), { status: 200 });
+  }) as any;
+  const c = new ChatClient([route("openrouter", "free-a"), route("openrouter", "free-b"), route("openrouter", "free-c"), route("tenzro", "qwen")]);
+  assert.deepEqual(await c.json("s", "u"), { ok: true });
+  assert.deepEqual(seen, ["free-a", "free-b", "qwen"]); // free-c skipped after the 401
+  assert.equal(c.lastModel, "tenzro:qwen");
 });
