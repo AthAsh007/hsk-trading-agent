@@ -69,6 +69,11 @@ test("config: OpenRouter free models first, then Tenzro; a provider without a ke
   assert.equal(loadConfig({ OPENROUTER_API_KEY: "k", TENZRO_API_KEY: "t", LLM_ORDER: "tenzro,openrouter" }).llmRoutes[0].provider, "tenzro");
 });
 
+test("config refuses paid OpenRouter models", () => {
+  assert.throws(() => loadConfig({ OPENROUTER_API_KEY: "k", OPENROUTER_MODELS: "openai/gpt-4o-mini,openrouter/free" }), /free models/);
+  assert.doesNotThrow(() => loadConfig({ OPENROUTER_API_KEY: "k", OPENROUTER_MODELS: "google/gemma-4-31b-it:free,openrouter/free" }));
+});
+
 test("OpenRouter rate-limited (429 inside a 200 body) and then rejected key: Tenzro answers", async () => {
   const seen: string[] = [];
   globalThis.fetch = (async (url: string, init: { body: string }) => {

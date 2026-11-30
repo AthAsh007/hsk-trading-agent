@@ -175,6 +175,9 @@ export function loadDotEnv(path = ".env"): void {
   }
 }
 
+/** Free OpenRouter models end in ":free"; "openrouter/free" routes only to free models. */
+export const isFreeOpenRouterModel = (m: string) => m.endsWith(":free") || m === "openrouter/free";
+
 const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -212,6 +215,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     if (ceilings.maxTradeQuote > MAINNET_ABSOLUTE_MAX_TRADE)
       throw new Error(`MODE=mainnet refuses to start: HARD_MAX_TRADE_QUOTE is above ${MAINNET_ABSOLUTE_MAX_TRADE}.`);
   }
+
+  // Project rule: OpenRouter is used with free models only (the key shares credit with other work).
+  const paid = list(e.OPENROUTER_MODELS).filter((m) => !isFreeOpenRouterModel(m));
+  if (e.OPENROUTER_API_KEY && paid.length) throw new Error(`OPENROUTER_MODELS may only list free models (ending in ":free", or "openrouter/free"). Remove: ${paid.join(", ")}`);
 
   const ids = markets.map((m) => m.id);
   const targets = e.TARGETS ? e.TARGETS.split(",").map((s) => s.trim().toUpperCase()).filter((s) => ids.includes(s)) : ids;

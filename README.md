@@ -45,7 +45,7 @@ npm test
 npm start                 # dashboard on http://127.0.0.1:8787
 ```
 
-Paper mode needs nothing in `.env`. Add `OPENROUTER_API_KEY` and/or `TENZRO_API_KEY` to switch the analyst and risk officer from rules to models. The default chain is OpenRouter free models (`baidu/ernie-5.5-flash-preview:free`, `openrouter/free`, `google/gemma-4-31b-it:free`, all $0), then Tenzro Qwen (`qwen3.8-27b`, `qwen3.5-4b`). Change it with `LLM_ORDER`, `OPENROUTER_MODELS` and `TENZRO_MODELS`.
+Paper mode needs nothing in `.env`. Add `OPENROUTER_API_KEY` and/or `TENZRO_API_KEY` to switch the analyst and risk officer from rules to models. The default chain is OpenRouter free models (`baidu/ernie-5.5-flash-preview:free`, `openrouter/free`, `google/gemma-4-31b-it:free`, all $0), then Tenzro Qwen (`qwen3.8-27b`, `qwen3.5-4b`). Change it with `LLM_ORDER`, `OPENROUTER_MODELS` and `TENZRO_MODELS`. OpenRouter is limited to free models: the app refuses to start if `OPENROUTER_MODELS` lists a paid one.
 
 Model fallback: when a model has no capacity, runs out of credits or is rate limited, the next model in the list answers and the busy one is skipped for 5 minutes. If every model fails, the rule-based analyst and risk officer take that round, so the desk never stops for lack of a model. The dashboard shows which model made each call.
 
