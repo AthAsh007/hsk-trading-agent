@@ -58,12 +58,12 @@ Sells that reduce an existing position are usually fine. Hard limits are also en
 Reply with one JSON object only:
 {"verdict":"approve"|"shrink"|"veto","sizeQuote":<number, required for shrink>,"reason":"<one or two plain sentences, name the specific risk>"}`;
 
-export async function llmAnalyst(llm: LlmClient, model: string, ctx: ReturnType<typeof deskContext>, validMarkets: string[]): Promise<Proposal> {
+export async function llmAnalyst(llm: LlmClient, model: string | undefined, ctx: ReturnType<typeof deskContext>, validMarkets: string[]): Promise<Proposal> {
   const raw = await llm.json(ANALYST_SYSTEM, JSON.stringify(ctx), model);
   return parseProposal(raw, validMarkets);
 }
 
-export async function llmRiskOfficer(llm: LlmClient, model: string, ctx: ReturnType<typeof deskContext>, proposal: Proposal): Promise<RiskReview> {
+export async function llmRiskOfficer(llm: LlmClient, model: string | undefined, ctx: ReturnType<typeof deskContext>, proposal: Proposal): Promise<RiskReview> {
   const raw = await llm.json(RISK_SYSTEM, JSON.stringify({ proposal: { action: proposal.action, marketId: proposal.marketId, sizeQuote: proposal.sizeQuote, confidence: proposal.confidence, reason: proposal.reason }, ...ctx }), model);
   return parseReview(raw, proposal.sizeQuote ?? 0);
 }

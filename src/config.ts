@@ -92,9 +92,15 @@ const EnvSchema = z.object({
     .regex(/^0x[0-9a-fA-F]{64}$/, "PRIVATE_KEY must be 0x followed by 64 hex characters")
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  LLM_PROVIDER: z.enum(["tenzro", "openrouter"]).default("tenzro"),
+  TENZRO_API_KEY: z.string().optional(),
+  TENZRO_BASE_URL: z.string().url().default("https://api.tenzro.xyz/v1"),
+  // Free Tenzro models, tried in order when one has no capacity or no credits.
+  TENZRO_MODELS: z.string().default("qwen3.8-27b,qwen3.5-4b"),
   OPENROUTER_API_KEY: z.string().optional(),
-  OPENROUTER_MODEL: z.string().default("openai/gpt-4o-mini"),
-  OPENROUTER_RISK_MODEL: z.string().optional(),
+  // Paid model first, then free ones as the fallback when credits run out.
+  OPENROUTER_MODELS: z.string().default("openai/gpt-4o-mini,openrouter/free"),
+  LLM_RISK_MODEL: z.string().optional(),
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_ALLOWED_CHAT_IDS: z.string().optional(),
   HOST: z.string().default("127.0.0.1"),
@@ -141,9 +147,9 @@ export interface Config {
   markets: Market[];
   ceilings: Ceilings;
   defaultTargets: string[];
-  openrouterKey?: string;
-  analystModel: string;
-  riskModel: string;
+  llm: { provider: "tenzro" | "openrouter"; baseUrl: string; apiKey?: string; models: string[]; jsonMode: boolean };
+  /** Preferred model for the risk officer (falls back along llm.models). */
+  riskModel?: string;
   telegramToken?: string;
   telegramAllowed: string[];
   host: string;
@@ -165,6 +171,8 @@ export function loadDotEnv(path = ".env"): void {
     if (process.env[m[1]] === undefined) process.env[m[1]] = v;
   }
 }
+
+const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const e = EnvSchema.parse(env);
@@ -214,9 +222,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     markets,
     ceilings,
     defaultTargets: targets.length ? targets : ids,
-    openrouterKey: e.OPENROUTER_API_KEY || undefined,
-    analystModel: e.OPENROUTER_MODEL,
-    riskModel: e.OPENROUTER_RISK_MODEL || e.OPENROUTER_MODEL,
+    llm:
+      e.LLM_PROVIDER === "tenzro"
+        ? { provider: "tenzro", baseUrl: e.TENZRO_BASE_URL, apiKey: e.TENZRO_API_KEY || undefined, models: list(e.TENZRO_MODELS), jsonMode: false }
+        : { provider: "openrouter", baseUrl: "https://openrouter.ai/api/v1", apiKey: e.OPENROUTER_API_KEY || undefined, models: list(e.OPENROUTER_MODELS), jsonMode: true },
+    riskModel: e.LLM_RISK_MODEL || undefined,
     telegramToken: e.TELEGRAM_BOT_TOKEN || undefined,
     telegramAllowed: (e.TELEGRAM_ALLOWED_CHAT_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
     host: e.HOST,

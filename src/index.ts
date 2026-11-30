@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { PoolReader, Trader } from "./chain/client";
 import { loadConfig, loadDotEnv } from "./config";
 import { Desk } from "./desk/desk";
-import { OpenRouterClient } from "./desk/llm";
+import { ChatClient } from "./desk/llm";
 import { MarketFeed } from "./market/feed";
 import { startServer } from "./server/http";
 import { Journal } from "./state/journal";
@@ -29,12 +29,12 @@ async function main(): Promise<void> {
   const journal = new Journal(join(dataDir, "journal.jsonl"));
   const ids = config.markets.map((m) => m.id);
   const settings = new SettingsStore(join(dataDir, "settings.json"), config.ceilings, config.defaultTargets, ids);
-  const llm = new OpenRouterClient(config.openrouterKey, config.analystModel, config.teamName);
+  const llm = new ChatClient({ ...config.llm, appTitle: config.teamName });
 
   const desk = new Desk({ config, feed, reader, trader, journal, settings, llm });
   await desk.restore();
 
-  const chatDeps = { desk, settings, journal, llm, model: config.analystModel, marketIds: ids };
+  const chatDeps = { desk, settings, journal, llm, model: undefined, marketIds: ids };
   const server = startServer({ ...chatDeps, config, feed, walletAddress: trader?.address, onSettings: () => server.broadcast("state", null) });
   // onSettings above sends a lightweight nudge; the dashboard refetches state on it.
 
@@ -52,7 +52,7 @@ async function main(): Promise<void> {
   desk.start();
 
   const s = settings.get();
-  log(`${config.teamName} | mode ${config.mode} | ${trader ? `wallet ${trader.address}` : "paper wallet"} | desk ${llm.enabled ? `LLM ${config.analystModel}` : "rule-based (no OpenRouter key)"}`);
+  log(`${config.teamName} | mode ${config.mode} | ${trader ? `wallet ${trader.address}` : "paper wallet"} | desk ${llm.enabled ? `LLM ${llm.label}, rules if all fail` : `rule-based (no ${config.llm.provider} key)`}`);
   log(`markets ${ids.join(", ")} | targets ${s.targets.join(", ")} | kill switch ${s.killSwitch ? "ON" : "off"} | dashboard http://${config.host}:${config.port}`);
 
   const shutdown = () => {

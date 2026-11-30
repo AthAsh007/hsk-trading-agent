@@ -114,6 +114,7 @@ export interface Proposal {
   confidence: number; // 0..1
   reason: string;
   source: "llm" | "rules" | "stop-loss" | "take-profit" | "chat";
+  model?: string; // which model answered, when source is "llm"
 }
 
 export interface RiskReview {
@@ -121,6 +122,7 @@ export interface RiskReview {
   sizeQuote?: number;
   reason: string;
   source: "llm" | "rules";
+  model?: string;
 }
 
 export interface Order {
@@ -176,5 +178,7 @@ export type DeskEvent =
 
 export interface LlmClient {
   enabled: boolean;
+  label?: string;
+  lastModel?: string;
   json(system: string, user: string, model?: string): Promise<unknown>;
 }

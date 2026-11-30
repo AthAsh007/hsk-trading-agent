@@ -79,7 +79,7 @@ export interface ChatDeps {
   settings: SettingsStore;
   journal: Journal;
   llm: LlmClient;
-  model: string;
+  model?: string;
   marketIds: string[];
   onSettings?: () => void;
 }

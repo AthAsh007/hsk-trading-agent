@@ -74,9 +74,19 @@ test("paper: state is rebuilt from the journal after a restart", async () => {
 
 test("chat cannot raise a limit above the ceiling", async () => {
   const { desk, settings, journal } = setup();
-  const reply = await handleChat("size 100000", { desk, settings, journal, llm: noLlm, model: "x", marketIds: ["HSK", "ETH", "BTC"] });
+  const reply = await handleChat("size 100000", { desk, settings, journal, llm: noLlm, model: undefined, marketIds: ["HSK", "ETH", "BTC"] });
   assert.match(reply, /capped/);
   assert.equal(settings.get().maxTradeQuote, 100);
+});
+
+test("LLM desk: when every model is down, the rule-based seats take the round", async () => {
+  const down: LlmClient = { enabled: true, json: async () => { throw new Error("503 no capacity"); } };
+  const { feed, desk } = setup(down);
+  await feed.pollOnce();
+  await desk.restore();
+  await desk.runNow();
+  assert.equal(desk.lastDecision?.proposal.source, "rules");
+  assert.match(desk.lastDecision!.proposal.reason, /models unavailable/);
 });
 
 test("LLM desk: invalid analyst output holds; officer veto stops the trade", async () => {

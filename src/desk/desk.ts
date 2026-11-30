@@ -24,6 +24,8 @@ export interface DeskDeps {
   now?: () => number;
 }
 
+const shortErr = (err: unknown) => String((err as Error)?.message ?? err).slice(0, 120);
+
 export class Desk extends EventEmitter {
   readonly portfolio = new Portfolio();
   private round = 0;
@@ -172,9 +174,11 @@ export class Desk extends EventEmitter {
     let proposal: Proposal;
     if (llm.enabled) {
       try {
-        proposal = await llmAnalyst(llm, this.d.config.analystModel, ctx, s.targets);
+        proposal = { ...(await llmAnalyst(llm, undefined, ctx, s.targets)), model: llm.lastModel };
       } catch (err) {
-        proposal = { action: "hold", confidence: 0, reason: `analyst model failed (${(err as Error).message}), holding this round`, source: "llm" };
+        // Every model failed (no capacity, no credits, timeout): the rule-based analyst takes this round.
+        const r = rulesAnalyst(views, pv, s);
+        proposal = { ...r, reason: `${r.reason} (models unavailable: ${shortErr(err)})` };
       }
     } else proposal = rulesAnalyst(views, pv, s);
     this.emitEvent({ type: "proposal", round, proposal });
@@ -194,9 +198,10 @@ export class Desk extends EventEmitter {
     let review: RiskReview;
     if (this.d.llm.enabled) {
       try {
-        review = await llmRiskOfficer(this.d.llm, this.d.config.riskModel, deskContext(views, pv, s, this.outcomes), proposal);
+        review = { ...(await llmRiskOfficer(this.d.llm, this.d.config.riskModel, deskContext(views, pv, s, this.outcomes), proposal)), model: this.d.llm.lastModel };
       } catch (err) {
-        review = { verdict: "veto", reason: `risk officer model failed (${(err as Error).message}), vetoing`, source: "llm" };
+        const r = rulesRiskOfficer(proposal, views, pv, s);
+        review = { ...r, reason: `${r.reason} (models unavailable: ${shortErr(err)})` };
       }
     } else review = rulesRiskOfficer(proposal, views, pv, s);
     this.emitEvent({ type: "review", round, review });
