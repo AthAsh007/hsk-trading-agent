@@ -1,0 +1,25 @@
+{
+  "name": "hsk-trading-desk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-agent trading desk for HSKSwap on HSK Chain: analyst, risk officer and executor, with hard risk limits in code.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "verify-journal": "tsx src/state/verify.ts",
+    "new-wallet": "tsx src/new-wallet.ts"
+  },
+  "dependencies": {
+    "viem": "2.21.54",
+    "zod": "3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "tsx": "4.19.2",
+    "typescript": "5.7.2"
+  }
+}

@@ -1,0 +1,313 @@
+// The desk: runs rounds of analyst -> risk officer -> risk engine -> executor, and journals every step.
+import { EventEmitter } from "node:events";
+import { randomBytes } from "node:crypto";
+import { GAS_RESERVE_HSK, type PoolReader, type Trader } from "../chain/client";
+import { minOutFrom } from "../chain/price";
+import type { Config } from "../config";
+import type { MarketFeed } from "../market/feed";
+import { checkOrder, exitProposals } from "../risk/engine";
+import type { Journal } from "../state/journal";
+import { paperFill, type InitData, Portfolio } from "../state/portfolio";
+import type { SettingsStore } from "../state/settings";
+import type { DeskEvent, Fill, LlmClient, Order, PortfolioView, Proposal, RiskReview } from "../types";
+import { deskContext, llmAnalyst, llmRiskOfficer } from "./agents";
+import { rulesAnalyst, rulesRiskOfficer } from "./rules";
+
+export interface DeskDeps {
+  config: Config;
+  feed: MarketFeed;
+  reader: PoolReader; // quotes in paper mode
+  trader?: Trader; // testnet / mainnet only
+  journal: Journal;
+  settings: SettingsStore;
+  llm: LlmClient;
+  now?: () => number;
+}
+
+export class Desk extends EventEmitter {
+  readonly portfolio = new Portfolio();
+  private round = 0;
+  private lock: Promise<unknown> = Promise.resolve();
+  private timer?: NodeJS.Timeout;
+  private running = false;
+  private outcomes: string[] = [];
+  readonly events: (DeskEvent & { ts: number })[] = [];
+  readonly equityHistory: { ts: number; equity: number }[] = [];
+  lastDecision?: { proposal: Proposal; review?: RiskReview; outcome: string; ts: number };
+
+  constructor(readonly d: DeskDeps) {
+    super();
+  }
+
+  private now(): number {
+    return this.d.now ? this.d.now() : Date.now();
+  }
+
+  marks(): Record<string, number> {
+    const m: Record<string, number> = {};
+    for (const v of this.d.feed.views()) m[v.market.id] = v.snapshot.price;
+    return m;
+  }
+
+  view(): PortfolioView {
+    return this.portfolio.view(this.marks());
+  }
+
+  /** Rebuild the portfolio from the journal, or write the opening balances if the journal is new. */
+  async restore(): Promise<void> {
+    const j = this.d.journal;
+    const init = j.entries("init")[0];
+    if (init) {
+      const data = init.data as InitData & { mode: string };
+      if (data.mode !== this.d.config.mode) throw new Error(`journal was written in ${data.mode} mode; this run is ${this.d.config.mode}. Use another DATA_DIR.`);
+      this.portfolio.init(data);
+      this.portfolio.startEquity = (init.data as { startEquity?: number }).startEquity ?? this.portfolio.startEquity;
+      for (const e of j.entries()) {
+        if (e.type === "fill") this.portfolio.apply(e.data as Fill);
+        if (e.type === "day_start") {
+          const dd = e.data as { day: string; equity: number };
+          this.portfolio.day = dd.day;
+          this.portfolio.dayStartEquity = dd.equity;
+        }
+      }
+      return;
+    }
+    const quote = this.d.config.markets[0].quote;
+    let data: InitData;
+    if (!this.d.trader) {
+      data = { cash: this.d.config.paperStartQuote, positions: [], quoteSymbol: quote.symbol };
+    } else {
+      // Live modes: start from what the wallet really holds, valued at the current pool price.
+      let cash = await this.d.trader.tokenBalance(quote.address, quote.decimals);
+      // If the quote token is WHSK, native HSK above the gas reserve also counts: the executor wraps it on demand.
+      if (quote.address.toLowerCase() === this.d.trader.network.whsk.toLowerCase()) {
+        cash += Math.max(0, (await this.d.trader.nativeBalance()) - GAS_RESERVE_HSK);
+      }
+      const positions = [];
+      for (const m of this.d.config.markets) {
+        const qty = await this.d.trader.tokenBalance(m.base.address, m.base.decimals);
+        const mark = this.marks()[m.id];
+        if (qty > 0 && mark) positions.push({ marketId: m.id, qty, avgCost: mark });
+      }
+      data = { cash, positions, quoteSymbol: quote.symbol };
+    }
+    this.portfolio.init(data, this.marks());
+    j.append("init", { ...data, mode: this.d.config.mode, startEquity: this.portfolio.startEquity, wallet: this.d.trader?.address });
+  }
+
+  private emitEvent(e: DeskEvent): void {
+    const ev = { ...e, ts: this.now() };
+    this.events.push(ev);
+    if (this.events.length > 500) this.events.splice(0, this.events.length - 500);
+    this.d.journal.append("desk", e);
+    this.emit("event", ev);
+  }
+
+  /** Serialize everything that can trade, so a chat order never races a desk round. */
+  private exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.lock.then(fn, fn);
+    this.lock = run.catch(() => undefined);
+    return run;
+  }
+
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    // Stop-loss / take-profit checks on every price update (no model involved).
+    this.d.feed.on("update", () => void this.exclusive(() => this.checkExits()).catch(() => undefined));
+    const loop = async () => {
+      if (!this.running) return;
+      await this.exclusive(() => this.runRound()).catch((err) => this.emitEvent({ type: "error", round: this.round, message: String(err?.message ?? err) }));
+      this.timer = setTimeout(loop, this.d.settings.get().decisionIntervalSec * 1000);
+    };
+    this.timer = setTimeout(loop, Math.min(10_000, this.d.settings.get().decisionIntervalSec * 1000));
+  }
+
+  stop(): void {
+    this.running = false;
+    if (this.timer) clearTimeout(this.timer);
+  }
+
+  private rollDay(): void {
+    const marks = this.marks();
+    if (this.portfolio.rollDay(marks, this.now())) {
+      this.d.journal.append("day_start", { day: this.portfolio.day, equity: this.portfolio.dayStartEquity });
+    }
+  }
+
+  async checkExits(): Promise<void> {
+    this.rollDay();
+    const t = this.now();
+    const last = this.equityHistory[this.equityHistory.length - 1];
+    if (!last || t - last.ts >= 10_000) {
+      this.equityHistory.push({ ts: t, equity: this.view().equity });
+      if (this.equityHistory.length > 2_000) this.equityHistory.shift();
+    }
+    const s = this.d.settings.get();
+    for (const p of exitProposals(this.view(), s)) {
+      const round = ++this.round;
+      this.emitEvent({ type: "proposal", round, proposal: p });
+      await this.execute(p, round, true);
+    }
+  }
+
+  /** One full desk round. Public so tests and the "run now" chat command can call it. */
+  async runRound(): Promise<void> {
+    this.rollDay();
+    const s = this.d.settings.get();
+    const round = ++this.round;
+    const views = this.d.feed.views();
+    if (!views.length) {
+      this.emitEvent({ type: "note", round, message: "no market data yet" });
+      return;
+    }
+    if (s.killSwitch || s.paused) {
+      this.emitEvent({ type: "note", round, message: s.killSwitch ? "kill switch on: desk idle" : `paused${s.pauseReason ? ` (${s.pauseReason})` : ""}: desk idle` });
+      return;
+    }
+    const pv = this.view();
+    const ctx = deskContext(views, pv, s, this.outcomes);
+    const llm = this.d.llm;
+
+    let proposal: Proposal;
+    if (llm.enabled) {
+      try {
+        proposal = await llmAnalyst(llm, this.d.config.analystModel, ctx, s.targets);
+      } catch (err) {
+        proposal = { action: "hold", confidence: 0, reason: `analyst model failed (${(err as Error).message}), holding this round`, source: "llm" };
+      }
+    } else proposal = rulesAnalyst(views, pv, s);
+    this.emitEvent({ type: "proposal", round, proposal });
+
+    if (proposal.action === "hold") {
+      this.remember({ proposal, outcome: "hold" }, round);
+      return;
+    }
+    await this.review(proposal, round);
+  }
+
+  /** Risk officer, then executor. Used by desk rounds and by chat orders. */
+  private async review(proposal: Proposal, round: number): Promise<string> {
+    const s = this.d.settings.get();
+    const views = this.d.feed.views();
+    const pv = this.view();
+    let review: RiskReview;
+    if (this.d.llm.enabled) {
+      try {
+        review = await llmRiskOfficer(this.d.llm, this.d.config.riskModel, deskContext(views, pv, s, this.outcomes), proposal);
+      } catch (err) {
+        review = { verdict: "veto", reason: `risk officer model failed (${(err as Error).message}), vetoing`, source: "llm" };
+      }
+    } else review = rulesRiskOfficer(proposal, views, pv, s);
+    this.emitEvent({ type: "review", round, review });
+    if (review.verdict === "veto") {
+      this.remember({ proposal, review, outcome: `vetoed: ${review.reason}` }, round);
+      return `vetoed: ${review.reason}`;
+    }
+    const sized: Proposal = { ...proposal, sizeQuote: Math.min(proposal.sizeQuote ?? 0, review.sizeQuote ?? proposal.sizeQuote ?? 0) };
+    const outcome = await this.execute(sized, round, false, review);
+    return outcome;
+  }
+
+  /** Chat orders go through the risk officer and the risk engine like any other. */
+  chatOrder(side: "buy" | "sell", marketId: string, sizeQuote: number): Promise<string> {
+    return this.exclusive(async () => {
+      const round = ++this.round;
+      const proposal: Proposal = { action: side, marketId, sizeQuote, confidence: 1, reason: `requested in chat: ${side} ${sizeQuote} ${this.portfolio.quoteSymbol} of ${marketId}`, source: "chat" };
+      this.emitEvent({ type: "proposal", round, proposal });
+      return this.review(proposal, round);
+    });
+  }
+
+  runNow(): Promise<void> {
+    return this.exclusive(() => this.runRound());
+  }
+
+  /** Executor: deterministic code, no model. Builds the order, gets a fresh quote, runs the risk engine, trades. */
+  private async execute(p: Proposal, round: number, riskReducing: boolean, review?: RiskReview): Promise<string> {
+    const market = this.d.feed.market(p.marketId ?? "");
+    const view = market && this.d.feed.view(market.id);
+    if (!market || !view || p.action === "hold") return "nothing to do";
+    const s = this.d.settings.get();
+    const pv = this.view();
+    const price = view.snapshot.price;
+    const held = this.portfolio.position(market.id);
+    const side = p.action;
+    const amountIn = side === "buy" ? p.sizeQuote ?? 0 : Math.min(held?.qty ?? 0, (p.sizeQuote ?? 0) / price);
+    const order: Order = {
+      id: `${this.now().toString(36)}-${randomBytes(3).toString("hex")}`,
+      marketId: market.id,
+      side,
+      amountIn,
+      notionalQuote: side === "buy" ? amountIn : amountIn * price,
+      reason: p.reason,
+      origin: p.source,
+      riskReducing: riskReducing || (side === "sell" && p.source !== "chat"),
+    };
+
+    const reader = this.d.trader?.reader ?? this.d.reader;
+    let quote;
+    try {
+      quote = await reader.quote(market, side, amountIn, this.d.feed.poolState(market.id));
+    } catch (err) {
+      const msg = `quote failed: ${(err as Error).message}`;
+      this.emitEvent({ type: "error", round, message: msg });
+      return msg;
+    }
+
+    const check = checkOrder(order, {
+      settings: s,
+      portfolio: pv,
+      snapshot: view.snapshot,
+      quote,
+      recentTradeTs: this.portfolio.tradesSince(this.now() - 3_600_000).map((f) => f.ts),
+      lastTradeTs: this.portfolio.lastTradeTs(),
+      now: this.now(),
+      maxPriceAgeMs: this.d.config.pollIntervalSec * 3_000 + 15_000,
+    });
+    if (!check.ok) {
+      this.emitEvent({ type: "blocked", round, check, order });
+      if (check.pause) {
+        this.d.settings.update({ paused: true, pauseReason: check.pause });
+        this.d.journal.append("settings", { paused: true, pauseReason: check.pause, by: "risk-engine" });
+        this.emit("settings");
+      }
+      this.remember({ proposal: p, review, outcome: `blocked by ${check.rule}: ${check.reason}` }, round);
+      return `blocked by ${check.rule}: ${check.reason}`;
+    }
+
+    const minOut = minOutFrom(quote.amountOut, s.maxSlippageBps);
+    this.emitEvent({ type: "order", round, order, quote, minOut });
+
+    let fill: Fill;
+    try {
+      if (!this.d.trader) {
+        fill = paperFill(order.id, market, side, amountIn, quote, this.now());
+      } else {
+        const res = await this.d.trader.swapExactIn(market, side, amountIn, minOut);
+        const [baseQty, quoteQty] = side === "buy" ? [res.amountOut, res.amountIn] : [res.amountIn, res.amountOut];
+        fill = { orderId: order.id, marketId: market.id, side, baseQty, quoteQty, price: quoteQty / baseQty, feeQuote: quoteQty * (market.fee / 1_000_000), txHash: res.txHash, mode: this.d.config.mode, ts: this.now() };
+      }
+    } catch (err) {
+      // Failed swaps are journaled and not retried; the next round starts fresh.
+      const msg = `swap failed: ${(err as Error).message.split("\n")[0]}`;
+      this.emitEvent({ type: "error", round, message: msg });
+      this.remember({ proposal: p, review, outcome: msg }, round);
+      return msg;
+    }
+
+    this.portfolio.apply(fill);
+    this.d.journal.append("fill", fill);
+    this.emitEvent({ type: "fill", round, fill });
+    const outcome = `filled: ${side} ${fill.baseQty.toPrecision(5)} ${market.base.symbol} at ${fill.price.toPrecision(6)}${fill.txHash ? ` (tx ${fill.txHash})` : ""}`;
+    this.remember({ proposal: p, review, outcome }, round);
+    return outcome;
+  }
+
+  private remember(x: { proposal: Proposal; review?: RiskReview; outcome: string }, round: number): void {
+    this.lastDecision = { ...x, ts: this.now() };
+    const p = x.proposal;
+    this.outcomes.push(`round ${round}: ${p.action}${p.marketId ? ` ${p.marketId}` : ""}${p.sizeQuote ? ` ${p.sizeQuote.toFixed(2)}` : ""} -> ${x.outcome}`);
+    if (this.outcomes.length > 20) this.outcomes.shift();
+  }
+}

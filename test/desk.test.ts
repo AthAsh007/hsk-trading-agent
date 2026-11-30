@@ -1,0 +1,101 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadConfig } from "../src/config";
+import { Desk } from "../src/desk/desk";
+import { quoteFromPool } from "../src/chain/price";
+import { MarketFeed } from "../src/market/feed";
+import { Journal } from "../src/state/journal";
+import { SettingsStore } from "../src/state/settings";
+import { handleChat } from "../src/server/chat";
+import type { LlmClient, Market, PoolState, Side } from "../src/types";
+
+const noLlm: LlmClient = { enabled: false, json: async () => ({}) };
+
+function setup(llm: LlmClient = noLlm) {
+  const dir = mkdtempSync(join(tmpdir(), "hskdesk-"));
+  const config = loadConfig({ MODE: "paper", DATA_DIR: dir, HARD_MIN_LIQUIDITY_QUOTE: "100" });
+  // A fake pool for HSK at 0.08 USDT with deep liquidity; other markets are left without data.
+  const hsk = config.markets.find((m) => m.id === "HSK")!;
+  const state: PoolState = { sqrtPriceX96: BigInt(Math.round(Math.sqrt(0.08 * 1e-12) * 2 ** 96)), liquidity: 10n ** 21n, token0: hsk.base.address, block: 1n };
+  const reader = {
+    readPool: async (m: Market) => {
+      if (m.id !== "HSK") throw new Error("no data");
+      return state;
+    },
+    quote: async (m: Market, side: Side, amountIn: number) => quoteFromPool(state, m, side, amountIn),
+  } as any;
+  const feed = new MarketFeed(config.markets.map((m) => ({ ...m, refPair: undefined })), reader, 15);
+  const journal = new Journal(join(dir, "journal.jsonl"));
+  const settings = new SettingsStore(join(dir, "settings.json"), config.ceilings, config.defaultTargets, config.markets.map((m) => m.id));
+  const desk = new Desk({ config, feed, reader, journal, settings, llm });
+  return { config, feed, journal, settings, desk, dir, reader };
+}
+
+test("paper: chat buy goes through officer + engine, fills, journals, and P&L is consistent", async () => {
+  const { feed, journal, desk, settings } = setup();
+  await feed.pollOnce();
+  await desk.restore();
+  const out = await desk.chatOrder("buy", "HSK", 20);
+  assert.match(out, /^filled/);
+  const pv = desk.view();
+  assert.equal(pv.positions.length, 1);
+  assert.ok(pv.cash < 1000 && pv.cash > 979);
+  assert.ok(pv.totalPnl < 0 && pv.totalPnl > -0.2, `round-trip cost only: ${pv.totalPnl}`);
+  assert.equal(journal.entries("fill").length, 1);
+  assert.equal(Journal.verifyFile(journal.path).ok, true);
+
+  // Cooldown now blocks a second buy.
+  const second = await desk.chatOrder("buy", "HSK", 20);
+  assert.match(second, /cooldown/);
+
+  // Kill switch blocks everything.
+  settings.update({ killSwitch: true });
+  const third = await desk.chatOrder("sell", "HSK", 5);
+  assert.match(third, /kill_switch/);
+});
+
+test("paper: state is rebuilt from the journal after a restart", async () => {
+  const a = setup();
+  await a.feed.pollOnce();
+  await a.desk.restore();
+  await a.desk.chatOrder("buy", "HSK", 30);
+  const before = a.desk.view();
+
+  const b = new Desk({ config: a.config, feed: a.feed, reader: a.reader, journal: new Journal(a.journal.path), settings: a.settings, llm: noLlm });
+  await b.restore();
+  const after = b.view();
+  assert.equal(after.cash, before.cash);
+  assert.equal(after.positions[0].qty, before.positions[0].qty);
+  assert.equal(after.startEquity, before.startEquity);
+});
+
+test("chat cannot raise a limit above the ceiling", async () => {
+  const { desk, settings, journal } = setup();
+  const reply = await handleChat("size 100000", { desk, settings, journal, llm: noLlm, model: "x", marketIds: ["HSK", "ETH", "BTC"] });
+  assert.match(reply, /capped/);
+  assert.equal(settings.get().maxTradeQuote, 100);
+});
+
+test("LLM desk: invalid analyst output holds; officer veto stops the trade", async () => {
+  let call = 0;
+  const llm: LlmClient = {
+    enabled: true,
+    json: async () => {
+      call++;
+      if (call === 1) return { garbage: true };
+      if (call === 2) return { action: "buy", marketId: "HSK", sizeQuote: 30, confidence: 0.8, reason: "test" };
+      return { verdict: "veto", reason: "edge smaller than fees" };
+    },
+  };
+  const { feed, desk, journal } = setup(llm);
+  await feed.pollOnce();
+  await desk.restore();
+  await desk.runNow();
+  assert.equal(desk.lastDecision?.outcome, "hold");
+  await desk.runNow();
+  assert.match(desk.lastDecision!.outcome, /vetoed/);
+  assert.equal(journal.entries("fill").length, 0);
+});

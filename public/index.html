@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HSK Trading Desk</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #151b23; --line: #262f3b; --text: #e6edf3; --muted: #8b97a6;
+    --green: #3fb950; --red: #f85149; --amber: #d29922; --blue: #58a6ff; --violet: #bc8cff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 17px; margin: 0; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .tag.live { color: var(--green); border-color: #23863655; }
+  .tag.warn { color: var(--amber); border-color: #d2992255; }
+  .tag.bad { color: var(--red); border-color: #f8514955; }
+  #kill { background: #3d1418; color: #ffb3ad; border: 1px solid #f8514988; padding: 8px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+  #kill:hover { background: #5a1b21; }
+  main { display: grid; gap: 14px; padding: 14px 20px 30px; grid-template-columns: repeat(12, 1fr); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .span3 { grid-column: span 3; } .span4 { grid-column: span 4; } .span5 { grid-column: span 5; } .span6 { grid-column: span 6; } .span7 { grid-column: span 7; } .span8 { grid-column: span 8; } .span12 { grid-column: span 12; }
+  .big { font: 600 24px var(--mono); }
+  .sub { color: var(--muted); font-size: 12px; }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 5px 6px; border-bottom: 1px solid #1d242e; white-space: nowrap; }
+  td.r, th.r { text-align: right; }
+  .scroll { overflow: auto; max-height: 360px; }
+  .feed { display: flex; flex-direction: column; gap: 8px; max-height: 470px; overflow: auto; }
+  .ev { border-left: 3px solid var(--line); padding: 4px 10px; font-size: 13px; }
+  .ev .who { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+  .ev.proposal { border-color: var(--blue); } .ev.proposal .who { color: var(--blue); }
+  .ev.review { border-color: var(--violet); } .ev.review .who { color: var(--violet); }
+  .ev.blocked { border-color: var(--amber); } .ev.blocked .who { color: var(--amber); }
+  .ev.order, .ev.fill { border-color: var(--green); } .ev.order .who, .ev.fill .who { color: var(--green); }
+  .ev.error { border-color: var(--red); } .ev.error .who { color: var(--red); }
+  .ev.note .who { color: var(--muted); }
+  .ev time { color: var(--muted); font-size: 11px; margin-left: 6px; font-family: var(--mono); }
+  .chatlog { height: 260px; overflow: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; font-size: 13px; }
+  .msg { padding: 6px 10px; border-radius: 8px; max-width: 92%; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: #1f3a5f; }
+  .msg.desk { align-self: flex-start; background: #1c232d; font-family: var(--mono); font-size: 12.5px; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; min-width: 0; background: #0d1117; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 9px 10px; font: inherit; }
+  button.send { background: #238636; border: 0; color: #fff; border-radius: 8px; padding: 0 14px; font-weight: 600; cursor: pointer; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { background: #1c232d; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 3px 9px; font-size: 12px; cursor: pointer; }
+  .chip:hover { color: var(--text); }
+  svg { width: 100%; height: 150px; display: block; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12.5px; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .kv span:nth-child(even) { font-family: var(--mono); text-align: right; }
+  a { color: var(--blue); }
+  @media (max-width: 1100px) { .span3, .span4, .span5 { grid-column: span 6; } .span7, .span8 { grid-column: span 12; } }
+  @media (max-width: 700px) { main { padding: 12px 16px; gap: 10px; } .span3, .span4, .span5, .span6, .span7, .span8 { grid-column: span 12; } header { padding: 12px 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="team">HSK Trading Desk</h1>
+    <div class="sub"><span id="mode" class="tag">paper</span><span id="status" class="tag">loading</span><span id="llm" class="tag"></span><span id="wallet" class="tag" style="display:none"></span></div>
+  </div>
+  <button id="kill" title="Stops every order, including exits. Survives a restart.">Kill switch</button>
+</header>
+<main>
+  <section class="card span3"><h2>Equity</h2><div class="big" id="equity">-</div><div class="sub" id="cash">-</div></section>
+  <section class="card span3"><h2>P&amp;L today</h2><div class="big" id="day">-</div><div class="sub" id="daylimit">-</div></section>
+  <section class="card span3"><h2>P&amp;L total</h2><div class="big" id="total">-</div><div class="sub" id="split">-</div></section>
+  <section class="card span3"><h2>Trades</h2><div class="big" id="ntrades">-</div><div class="sub" id="journal">-</div></section>
+
+  <section class="card span8">
+    <h2>Equity over time</h2>
+    <svg id="eqchart" viewBox="0 0 800 150" preserveAspectRatio="none"></svg>
+    <h2 style="margin-top:14px">Markets (HSKSwap pool vs Gate.io reference)</h2>
+    <div class="scroll"><table id="markets"><thead><tr><th>Market</th><th class="r">Pool</th><th class="r">Reference</th><th class="r">Spread bps</th><th class="r">RSI</th><th class="r">EMA 8/21</th><th class="r">Vol %</th><th class="r">Depth</th><th>Target</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section class="card span4">
+    <h2>Limits (chat can lower; .env ceilings cap)</h2>
+    <div class="kv" id="limits"></div>
+  </section>
+
+  <section class="card span7">
+    <h2>Desk debate (live)</h2>
+    <div class="feed" id="feed"></div>
+  </section>
+  <section class="card span5">
+    <h2>Chat (English / 한국어)</h2>
+    <div class="chatlog" id="chatlog"></div>
+    <form id="chatform"><input id="chatin" autocomplete="off" placeholder="e.g. risk low, size 40, assets HSK,ETH, why"><button class="send">Send</button></form>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section class="card span6">
+    <h2>Positions</h2>
+    <div class="scroll"><table id="positions"><thead><tr><th>Asset</th><th class="r">Qty</th><th class="r">Avg cost</th><th class="r">Mark</th><th class="r">Value</th><th class="r">Unrealized</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section class="card span6">
+    <h2>Trade log</h2>
+    <div class="scroll"><table id="fills"><thead><tr><th>Time</th><th>Side</th><th>Asset</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Value</th><th>Tx</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<script>
+const token = new URLSearchParams(location.search).get("token") || "";
+const withToken = (u) => token ? u + (u.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token) : u;
+const headers = token ? { Authorization: "Bearer " + token, "Content-Type": "application/json" } : { "Content-Type": "application/json" };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = (n, d = 2) => n === undefined || n === null || !isFinite(n) ? "-" : (Math.abs(n) >= 1000 ? n.toLocaleString(undefined, { maximumFractionDigits: 0 }) : n.toFixed(d));
+const sig = (n, p = 5) => n === undefined || n === null || !isFinite(n) ? "-" : Number(n.toPrecision(p)).toString();
+const pnl = (n) => `<span class="${n >= 0 ? "pos" : "neg"}">${n >= 0 ? "+" : ""}${num(n)}</span>`;
+const hhmm = (ts) => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+let state = null;
+
+function render(s) {
+  state = s;
+  const p = s.portfolio, cur = p.quoteSymbol, st = s.settings;
+  document.title = s.team;
+  $("team").textContent = s.team;
+  $("mode").textContent = s.mode + " · " + s.network;
+  $("mode").className = "tag " + (s.mode === "paper" ? "" : "live");
+  $("status").textContent = st.killSwitch ? "kill switch on" : st.paused ? "paused" + (st.pauseReason ? ": " + st.pauseReason : "") : "running";
+  $("status").className = "tag " + (st.killSwitch ? "bad" : st.paused ? "warn" : "live");
+  $("llm").textContent = "desk: " + s.llm;
+  if (s.wallet) { $("wallet").style.display = ""; $("wallet").innerHTML = `wallet <a target="_blank" rel="noopener" href="${esc(s.explorer)}/address/${esc(s.wallet)}">${esc(s.wallet.slice(0, 6) + "…" + s.wallet.slice(-4))}</a>`; }
+  $("equity").textContent = num(p.equity) + " " + cur;
+  $("cash").textContent = "cash " + num(p.cash) + " " + cur + " · start " + num(p.startEquity);
+  $("day").innerHTML = pnl(p.dayPnl);
+  $("daylimit").textContent = "daily loss stop at -" + num(st.dailyLossLimitQuote) + " " + cur;
+  $("total").innerHTML = pnl(p.totalPnl);
+  $("split").innerHTML = "realized " + pnl(p.realized) + " · unrealized " + pnl(p.unrealized);
+  $("ntrades").textContent = s.fills.length;
+  $("journal").textContent = "journal " + s.journal.entries + " entries · head " + s.journal.head.slice(0, 10);
+
+  $("markets").tBodies[0].innerHTML = s.markets.map((m) => `<tr><td>${esc(m.pair)} <span class="sub">${m.fee / 10000}%</span></td><td class="r">${sig(m.price)}</td><td class="r">${sig(m.refPrice)}</td><td class="r ${m.spreadBps < 0 ? "pos" : m.spreadBps > 0 ? "neg" : ""}">${num(m.spreadBps, 0)}</td><td class="r">${num(m.indicators.rsi, 0)}</td><td class="r">${m.indicators.emaFast ? (m.indicators.emaFast > m.indicators.emaSlow ? "▲" : "▼") : "warming " + m.indicators.samples + "/21"}</td><td class="r">${num(m.indicators.volatility, 3)}</td><td class="r">${num(m.liquidityQuote, 0)}</td><td>${st.targets.includes(m.id) ? "yes" : "no"}</td></tr>`).join("");
+
+  const c = s.ceilings;
+  const rows = [
+    ["Risk level", st.riskLevel], ["Max per trade", `${num(st.maxTradeQuote)} / ${num(c.maxTradeQuote)}`], ["Max per asset", `${num(st.maxPositionQuote)} / ${num(c.maxPositionQuote)}`],
+    ["Desk round every", st.decisionIntervalSec + "s"], ["Cooldown", st.cooldownSec + "s"], ["Trades per hour", `${st.maxTradesPerHour} / ${c.maxTradesPerHour}`],
+    ["Stop-loss", st.stopLossPct + "%"], ["Take-profit", st.takeProfitPct + "%"], ["Max slippage", st.maxSlippageBps + " bps"], ["Daily loss stop", num(st.dailyLossLimitQuote) + " " + cur], ["Min pool depth", num(st.minLiquidityQuote, 0)], ["Targets", st.targets.join(", ")],
+  ];
+  $("limits").innerHTML = rows.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join("");
+
+  $("positions").tBodies[0].innerHTML = p.positions.length ? p.positions.map((x) => `<tr><td>${esc(x.marketId)}</td><td class="r">${sig(x.qty)}</td><td class="r">${sig(x.avgCost)}</td><td class="r">${sig(x.mark)}</td><td class="r">${num(x.value)}</td><td class="r">${pnl(x.unrealized)} <span class="sub">${num(x.unrealizedPct)}%</span></td></tr>`).join("") : `<tr><td colspan="6" class="sub">No open positions</td></tr>`;
+  $("fills").tBodies[0].innerHTML = s.fills.length ? s.fills.map((f) => `<tr><td>${hhmm(f.ts)}</td><td class="${f.side === "buy" ? "pos" : "neg"}">${f.side}</td><td>${esc(f.marketId)}</td><td class="r">${sig(f.baseQty)}</td><td class="r">${sig(f.price, 6)}</td><td class="r">${num(f.quoteQty)}</td><td>${f.txHash ? `<a target="_blank" rel="noopener" href="${esc(s.explorer)}/tx/${esc(f.txHash)}">${esc(f.txHash.slice(0, 10))}…</a>` : "paper"}</td></tr>`).join("") : `<tr><td colspan="7" class="sub">No trades yet</td></tr>`;
+
+  drawEquity(s.equityHistory, p.startEquity);
+}
+
+function drawEquity(h, start) {
+  const svg = $("eqchart");
+  if (!h || h.length < 2) { svg.innerHTML = `<text x="10" y="80" fill="#8b97a6" font-size="13">Collecting equity samples…</text>`; return; }
+  const ys = h.map((x) => x.equity).concat([start]);
+  let lo = Math.min(...ys), hi = Math.max(...ys);
+  if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
+  const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+  const t0 = h[0].ts, t1 = h[h.length - 1].ts || t0 + 1;
+  const X = (t) => ((t - t0) / Math.max(1, t1 - t0)) * 800, Y = (v) => 150 - ((v - lo) / (hi - lo)) * 150;
+  const d = h.map((x, i) => (i ? "L" : "M") + X(x.ts).toFixed(1) + "," + Y(x.equity).toFixed(1)).join("");
+  const up = h[h.length - 1].equity >= start;
+  svg.innerHTML = `<line x1="0" x2="800" y1="${Y(start)}" y2="${Y(start)}" stroke="#30363d" stroke-dasharray="4 4"/><path d="${d}" fill="none" stroke="${up ? "#3fb950" : "#f85149"}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+}
+
+const LABEL = { proposal: "Analyst", review: "Risk officer", blocked: "Risk engine", order: "Executor", fill: "Executor", error: "Error", note: "Desk" };
+function evHtml(e) {
+  const cur = state?.portfolio.quoteSymbol || "";
+  let body = "";
+  if (e.type === "proposal") {
+    const p = e.proposal;
+    const who = p.source === "stop-loss" || p.source === "take-profit" ? "Exit rule" : p.source === "chat" ? "Chat order" : LABEL.proposal;
+    body = `<div class="who">${who}</div><b>${esc(p.action.toUpperCase())}${p.marketId ? " " + esc(p.marketId) : ""}${p.sizeQuote ? " " + num(p.sizeQuote) + " " + cur : ""}</b> <span class="sub">conf ${num(p.confidence)}</span><br>${esc(p.reason)}`;
+  } else if (e.type === "review") body = `<div class="who">${LABEL.review}</div><b>${esc(e.review.verdict.toUpperCase())}${e.review.verdict === "shrink" ? " to " + num(e.review.sizeQuote) : ""}</b><br>${esc(e.review.reason)}`;
+  else if (e.type === "blocked") body = `<div class="who">${LABEL.blocked}</div><b>BLOCKED · ${esc(e.check.rule)}</b><br>${esc(e.check.reason)}`;
+  else if (e.type === "order") body = `<div class="who">${LABEL.order}</div>${esc(e.order.side)} ${sig(e.order.amountIn)} in · expect ${sig(e.quote.amountOut)} out · min ${sig(e.minOut)} · cost ${num(e.quote.impactBps, 1)} bps (${esc(e.quote.source)})`;
+  else if (e.type === "fill") body = `<div class="who">${LABEL.fill}</div><b>FILLED</b> ${esc(e.fill.side)} ${sig(e.fill.baseQty)} ${esc(e.fill.marketId)} @ ${sig(e.fill.price, 6)}${e.fill.txHash ? ` · <a target="_blank" rel="noopener" href="${esc(state?.explorer)}/tx/${esc(e.fill.txHash)}">tx</a>` : " · paper"}`;
+  else body = `<div class="who">${LABEL[e.type] || e.type}</div>${esc(e.message)}`;
+  return `<div class="ev ${e.type}">${body}<time>#${e.round} ${hhmm(e.ts)}</time></div>`;
+}
+function addEvent(e) {
+  const f = $("feed");
+  f.insertAdjacentHTML("afterbegin", evHtml(e));
+  while (f.children.length > 120) f.lastChild.remove();
+}
+function addChat(from, text) {
+  const l = $("chatlog");
+  l.insertAdjacentHTML("beforeend", `<div class="msg ${from}">${esc(text)}</div>`);
+  l.scrollTop = l.scrollHeight;
+}
+
+let pending = false;
+async function refresh() {
+  if (pending) return; pending = true;
+  try { const r = await fetch(withToken("/api/state"), { headers }); if (r.ok) render(await r.json()); } finally { pending = false; }
+}
+
+function connect() {
+  const es = new EventSource(withToken("/api/events"));
+  es.addEventListener("state", (m) => { const d = JSON.parse(m.data); if (d) { render(d); $("feed").innerHTML = ""; d.events.forEach(addEvent); } else refresh(); });
+  es.addEventListener("tick", () => refresh());
+  es.addEventListener("desk", (m) => { addEvent(JSON.parse(m.data)); refresh(); });
+  es.onerror = () => { $("status").textContent = "reconnecting"; $("status").className = "tag warn"; };
+}
+
+async function sendChat(text) {
+  const r = await fetch(withToken("/api/chat"), { method: "POST", headers, body: JSON.stringify({ text }) });
+  const j = await r.json().catch(() => ({}));
+  addChat("user", text);
+  addChat("desk", j.reply || j.error || "error");
+}
+$("chatform").addEventListener("submit", (e) => { e.preventDefault(); const v = $("chatin").value.trim(); if (!v) return; $("chatin").value = ""; sendChat(v); });
+["status", "why", "positions", "risk low", "size 25", "assets HSK", "pause", "resume", "리스크 높음", "손익"].forEach((c) => {
+  const b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.textContent = c; b.onclick = () => sendChat(c); $("chips").appendChild(b);
+});
+$("kill").onclick = async () => {
+  if (!confirm("Turn on the kill switch? Every order stops, including stop-loss exits, until you send 'unkill'.")) return;
+  const r = await fetch(withToken("/api/kill"), { method: "POST", headers }); const j = await r.json().catch(() => ({})); addChat("desk", j.reply || j.error);
+};
+refresh(); connect();
+</script>
+</body>
+</html>
