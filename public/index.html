@@ -703,7 +703,7 @@ const SEAT = {
   rules: ["Analyst (rules)", "c-blue", "Every AI model was busy or failed, so fixed rules made this call."],
   exit: ["Exit rule", "c-blue", "A stop-loss or take-profit level was reached, so the desk proposed selling."],
   visitor: ["Visitor suggestion", "c-blue", "A visitor suggested this trade in chat. It still has to pass the risk officer and the risk engine."],
-  chat: ["Owner order", "c-blue", "The owner asked for this trade in chat. It still has to pass the risk engine."],
+  chat: ["Owner order", "c-blue", "The owner asked for this trade in chat. The risk officer gives its view, but the owner decides; the risk engine's hard limits still apply."],
   review: ["Risk officer", "c-violet", "A second AI model that can approve the idea, shrink the size, or veto it."],
   blocked: ["Risk engine", "c-amber", "Fixed rules in code. No model or chat message can override them."],
   order: ["Executor", "c-green", "Got a quote from HSKSwap and sent the swap with a minimum output, so a bad fill reverts on-chain."],

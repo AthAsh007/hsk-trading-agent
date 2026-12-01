@@ -63,7 +63,7 @@ The dashboard is open to everyone. Visitors (no token) can:
 - ask the desk anything in English or Korean ("why did you buy?", "지금 포지션 알려줘")
 - suggest a trade (`buy tWETH 5`). A suggestion is capped at half the per-trade limit, the desk takes one every 3 minutes from all visitors together, and it trades only if the risk officer and every risk rule approve it
 
-Only the owner (`?token=` with `DASHBOARD_TOKEN`) can change limits, risk level or targets, pause, resume, or use the kill switch.
+Only the owner (`?token=` with `DASHBOARD_TOKEN`) can change limits, risk level or targets, pause, resume, or use the kill switch. The owner can also place an order in chat (`buy tWETH 20`): the risk officer gives its view but cannot block it, and the risk engine's hard limits still apply.
 
 What keeps it running:
 

@@ -274,8 +274,12 @@ export class Desk extends EventEmitter {
     await this.review(proposal, round);
   }
 
-  /** Risk officer, then executor. Used by desk rounds and by chat orders. */
-  private async review(proposal: Proposal, round: number): Promise<string> {
+  /**
+   * Risk officer, then executor. Used by desk rounds and by chat orders.
+   * For an owner order the officer is advisory: its view is shown, but a human decided, so a veto does not stop it.
+   * The risk engine (hard limits in code) still runs inside execute() either way.
+   */
+  private async review(proposal: Proposal, round: number, advisory = false): Promise<string> {
     const s = this.d.settings.get();
     const views = this.d.feed.views();
     const pv = this.view();
@@ -289,6 +293,10 @@ export class Desk extends EventEmitter {
       }
     } else review = rulesRiskOfficer(proposal, views, pv, s);
     this.emitEvent({ type: "review", round, review });
+    if (review.verdict === "veto" && advisory) {
+      this.emitEvent({ type: "note", round, message: "Owner order: going ahead despite the risk officer's veto. The risk engine's hard limits still apply." });
+      return this.execute(proposal, round, false, { ...review, verdict: "approve", sizeQuote: proposal.sizeQuote });
+    }
     if (review.verdict === "veto") {
       this.remember({ proposal, review, outcome: `vetoed: ${review.reason}` }, round);
       return `vetoed: ${review.reason}`;
@@ -324,7 +332,7 @@ export class Desk extends EventEmitter {
       const round = ++this.round;
       const proposal: Proposal = { action: side, marketId, sizeQuote, confidence: 1, reason: `requested in chat: ${side} ${sizeQuote} ${this.portfolio.quoteSymbol} of ${marketId}`, source: "chat" };
       this.emitEvent({ type: "proposal", round, proposal });
-      return this.review(proposal, round);
+      return this.review(proposal, round, true);
     });
   }
 

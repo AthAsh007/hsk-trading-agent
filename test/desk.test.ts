@@ -164,3 +164,28 @@ test("live: deposits and withdrawals change equity but not profit; gas counts as
   assert.equal(new Journal(journal.path).entries("balance_sync").length, 4);
   assert.equal(Journal.verifyFile(journal.path).ok, true);
 });
+
+test("owner order: the officer's veto is shown but does not stop it; the risk engine still caps it", async () => {
+  const llm: LlmClient = { enabled: true, json: async () => ({ verdict: "veto", reason: "no edge after fees" }) };
+  const { feed, desk, journal, settings } = setup(llm);
+  await feed.pollOnce();
+  await desk.restore();
+  const out = await desk.chatOrder("buy", "HSK", 20);
+  assert.doesNotMatch(out, /vetoed/);
+  assert.equal(journal.entries("fill").length, 1);
+  assert.ok(desk.events.some((e) => e.type === "review" && e.review.verdict === "veto"));
+  // Hard limits still apply to the owner: an order far above the per-trade ceiling is cut or blocked.
+  const big = await desk.chatOrder("buy", "HSK", settings.ceilings.maxTradeQuote * 10);
+  const fills = journal.entries("fill");
+  assert.ok(fills.length === 1 || (fills.at(-1)!.data as any).quoteQty <= settings.get().maxTradeQuote + 1e-9, big);
+});
+
+test("visitor suggestion: an officer veto still stops it", async () => {
+  const llm: LlmClient = { enabled: true, json: async () => ({ verdict: "veto", reason: "no edge after fees" }) };
+  const { feed, desk, journal } = setup(llm);
+  await feed.pollOnce();
+  await desk.restore();
+  const out = await desk.visitorSuggestion("buy", "HSK", 5);
+  assert.match(out, /vetoed/);
+  assert.equal(journal.entries("fill").length, 0);
+});
