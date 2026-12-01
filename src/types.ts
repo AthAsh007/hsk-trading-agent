@@ -52,6 +52,8 @@ export interface MarketView {
   market: Market;
   snapshot: MarketSnapshot;
   indicators: Indicators;
+  /** Gap and reference signals; see market/signals.ts. */
+  signals?: import("./market/signals").Signals;
 }
 
 export interface Position {
@@ -115,6 +117,8 @@ export interface Proposal {
   reason: string;
   source: "llm" | "rules" | "stop-loss" | "take-profit" | "chat" | "visitor";
   model?: string; // which model answered, when source is "llm"
+  /** The analyst's case for a trade: the edge it expects, the signals it used, and how it would get out. */
+  thesis?: { expectedEdgeBps?: number; signals?: string[]; exit?: string };
 }
 
 export interface RiskReview {

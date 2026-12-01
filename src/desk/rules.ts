@@ -21,8 +21,31 @@ export function rulesAnalyst(views: MarketView[], p: PortfolioView, s: Settings)
     const feeBps = v.market.fee / 100;
     const spread = v.snapshot.spreadBps;
 
-    // Spread vs the reference exchange: buy the pool when it is cheap, sell what we hold when it is rich.
-    if (spread !== undefined) {
+    // Gap vs the reference exchange, measured against its usual level (a steady discount is not an edge).
+    const g = v.signals;
+    if (g?.ready && g.expectedRepriceBps !== undefined && g.netEdgeBps !== undefined) {
+      const reprice = g.expectedRepriceBps;
+      const trend = g.refTrendPct ?? 0;
+      const signals = [`expected reprice ${reprice.toFixed(0)} bps (gap ${g.gapBps?.toFixed(0)} vs usual ${g.usualGapBps?.toFixed(0)})`, `reference trend ${trend.toFixed(3)}%`];
+      // Buy: cheaper than usual by more than the round trip, or by more than one fee with the reference rising.
+      const gainBps = (held?.unrealizedPct ?? 0) * 100;
+      const strong = g.netEdgeBps > SPREAD_MARGIN_BPS / 3;
+      const assisted = reprice > feeBps && trend > 0.02;
+      if ((strong || assisted) && !(held && gainBps >= 0) && (!held || held.value < s.maxPositionQuote)) {
+        const edge = strong ? g.netEdgeBps : reprice - feeBps;
+        const conf = Math.min(0.9, 0.5 + edge / 150 + (trend > 0 ? 0.05 : 0));
+        consider({ action: "buy", marketId: id, sizeQuote: s.maxTradeQuote * Math.min(1, 0.4 + edge / 100), confidence: conf, reason: `pool is ${reprice.toFixed(0)} bps cheaper than its usual gap to Gate.io${assisted && !strong ? " and the reference is rising" : ""}; net of the ${g.roundTripCostBps} bps round trip that is ${g.netEdgeBps.toFixed(0)} bps`, source: "rules", score: 2 + edge / 100, thesis: { expectedEdgeBps: Math.round(edge), signals, exit: `sell when the gap is back to usual, or at the ${s.takeProfitPct}% take-profit / ${s.stopLossPct}% stop-loss` } });
+      }
+      // Sell what we hold once the pool has caught up: the gain covers the sell fee plus a margin.
+      // Also sell when the pool is richer than usual. (Selling on a reference dip lost money in simulation:
+      // it sold before the pool caught up.) The stop-loss covers a real reversal.
+      const captured = gainBps >= feeBps + SPREAD_MARGIN_BPS / 3;
+      if (held && (captured || reprice < -2 * feeBps - SPREAD_MARGIN_BPS)) {
+        const why = captured ? `the pool caught up: +${gainBps.toFixed(0)} bps on the position, more than the ${feeBps} bps sell fee` : `pool is ${(-reprice).toFixed(0)} bps richer than its usual gap`;
+        consider({ action: "sell", marketId: id, sizeQuote: Math.min(held.value, s.maxTradeQuote), confidence: 0.7, reason: `${why}; taking profit or cutting risk on the ${held.qty.toPrecision(4)} held`, source: "rules", score: 2.5, thesis: { signals } });
+      }
+    } else if (spread !== undefined && !g) {
+      // No signal history (unit tests, or a feed without it): the old raw-spread rule.
       const edge = Math.abs(spread) - feeBps - SPREAD_MARGIN_BPS;
       if (spread < 0 && edge > 0) {
         consider({ action: "buy", marketId: id, sizeQuote: s.maxTradeQuote * Math.min(1, 0.5 + edge / 200), confidence: Math.min(0.95, 0.55 + edge / 300), reason: `pool is ${(-spread).toFixed(0)} bps below the reference price, past the ${feeBps} bps fee`, source: "rules", score: 2 + edge / 100 });
@@ -32,6 +55,9 @@ export function rulesAnalyst(views: MarketView[], p: PortfolioView, s: Settings)
       }
     }
 
+    // A pool repriced in steps (few updates per sample) has meaningless EMA/RSI of its own: one step reads as
+    // "overbought". There the gap rules above decide; pool-trend rules are for continuously traded pools.
+    if (g && g.poolUpdates < ind.samples / 4) continue;
     if (ind.samples < WARMUP_SAMPLES || ind.emaFast === undefined || ind.emaSlow === undefined) {
       warming++;
       continue;
@@ -66,6 +92,9 @@ export function rulesRiskOfficer(prop: Proposal, views: MarketView[], p: Portfol
   if (prop.action === "sell") return { verdict: "approve", sizeQuote: size, reason: "selling reduces risk", source: "rules" };
   if (prop.confidence < 0.4) return { verdict: "veto", reason: `confidence ${prop.confidence.toFixed(2)} is under 0.40`, source: "rules" };
   const v = views.find((x) => x.market.id === prop.marketId);
+  const g = v?.signals;
+  if (v && g?.ready && g.expectedRepriceBps !== undefined && g.expectedRepriceBps < v.market.fee / 100)
+    return { verdict: "veto", reason: `expected reprice ${g.expectedRepriceBps.toFixed(0)} bps does not cover the ${v.market.fee / 100} bps pool fee`, source: "rules" };
   const held = p.positions.find((x) => x.marketId === prop.marketId);
   let allowed = Math.min(size, s.maxTradeQuote, Math.max(0, s.maxPositionQuote - (held?.value ?? 0)));
   const notes: string[] = [];

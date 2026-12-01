@@ -3,6 +3,7 @@ import type { PoolReader } from "../chain/client";
 import { poolPrice, virtualReserves } from "../chain/price";
 import type { Market, MarketSnapshot, MarketView, PoolState } from "../types";
 import { computeIndicators, RingBuffer } from "./indicators";
+import { computeSignals } from "./signals";
 
 /** Reference price from a centralized exchange's public ticker (Gate.io, no key needed). */
 export async function fetchRefPrice(pair: string, fetchImpl: typeof fetch = fetch): Promise<number | undefined> {
@@ -102,7 +103,8 @@ export class MarketFeed extends EventEmitter {
     const buf = this.history.get(id);
     const snap = buf?.last();
     if (!m || !buf || !snap) return undefined;
-    return { market: m, snapshot: snap, indicators: computeIndicators(buf.toArray().map((s) => s.price)) };
+    const snaps = buf.toArray();
+    return { market: m, snapshot: snap, indicators: computeIndicators(snaps.map((s) => s.price)), signals: computeSignals(snaps, m.fee / 100) };
   }
 
   views(): MarketView[] {

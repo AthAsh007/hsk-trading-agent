@@ -99,7 +99,7 @@ export function snapshotState(d: ServerDeps, role: Role = "public") {
     settings: s,
     ceilings: d.config.ceilings,
     portfolio: pv,
-    markets: d.feed.views().map((v) => ({ id: v.market.id, pair: `${v.market.base.symbol}/${v.market.quote.symbol}`, fee: v.market.fee, pool: v.market.pool, ...v.snapshot, indicators: v.indicators })),
+    markets: d.feed.views().map((v) => ({ id: v.market.id, pair: `${v.market.base.symbol}/${v.market.quote.symbol}`, fee: v.market.fee, pool: v.market.pool, ...v.snapshot, indicators: v.indicators, signals: v.signals })),
     series: Object.fromEntries(d.config.markets.map((m) => [m.id, d.feed.series(m.id, 240)])),
     equityHistory: d.desk.equityHistory.slice(-480),
     fills: d.desk.portfolio.fills.slice(-50).reverse(),

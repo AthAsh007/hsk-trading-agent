@@ -8,6 +8,9 @@ export const AnalystOutput = z.object({
   sizeQuote: z.number().nonnegative().finite().optional().nullable(),
   confidence: z.number().min(0).max(1),
   reason: z.string().min(1).max(600),
+  expectedEdgeBps: z.number().finite().optional().nullable(),
+  signals: z.array(z.string().max(160)).max(6).optional().nullable(),
+  exit: z.string().max(300).optional().nullable(),
 });
 
 export const RiskOfficerOutput = z.object({
@@ -25,7 +28,9 @@ export function parseProposal(raw: unknown, validMarkets: string[]): Proposal {
   const id = findMarketId(o.marketId, validMarkets);
   if (!id) return { action: "hold", confidence: 0, reason: `analyst picked unknown market "${o.marketId}", holding`, source: "llm" };
   if (!o.sizeQuote || o.sizeQuote <= 0) return { action: "hold", confidence: 0, reason: "analyst gave no size, holding", source: "llm" };
-  return { action: o.action, marketId: id, sizeQuote: o.sizeQuote, confidence: o.confidence, reason: o.reason, source: "llm" };
+  const thesis = { expectedEdgeBps: o.expectedEdgeBps ?? undefined, signals: o.signals?.length ? o.signals : undefined, exit: o.exit ?? undefined };
+  const hasThesis = thesis.expectedEdgeBps !== undefined || thesis.signals || thesis.exit;
+  return { action: o.action, marketId: id, sizeQuote: o.sizeQuote, confidence: o.confidence, reason: o.reason, source: "llm", ...(hasThesis ? { thesis } : {}) };
 }
 
 /** Invalid risk officer output becomes a veto. The officer can never approve more than was proposed. */
