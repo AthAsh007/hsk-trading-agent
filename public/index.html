@@ -270,7 +270,7 @@
 
   /* ---- the desk floor: four little robots ---- */
   .seats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-  .bot { position: relative; display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; padding: 50px 12px 12px; border: 1px solid var(--line); border-radius: 8px; background: radial-gradient(120px 90px at 50px 100%, color-mix(in srgb, var(--c) 14%, transparent), transparent 70%), var(--bg); min-height: 186px; }
+  .bot { position: relative; display: grid; grid-template-columns: 96px 1fr; gap: 8px 12px; align-items: center; align-content: start; padding: 50px 12px 12px; border: 1px solid var(--line); border-radius: 8px; background: radial-gradient(120px 90px at 50px 100%, color-mix(in srgb, var(--c) 14%, transparent), transparent 70%), var(--bg); min-height: 186px; }
   .bot .av { position: relative; width: 96px; height: 120px; }
   .bot .av svg { width: 96px; height: 120px; display: block; overflow: visible; transform-origin: 50% 100%; }
   .bot.thinking { border-color: color-mix(in srgb, var(--c) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 20%, transparent), 0 8px 30px -12px var(--c); }
@@ -278,8 +278,9 @@
   .bot .name { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 6px; }
   .bot .state { font: 11px var(--mono); color: var(--faint); margin-top: 1px; }
   .bot.thinking .state { color: var(--c); }
-  .bubble { position: relative; margin-top: 8px; padding: 7px 9px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; color: #d4d4d8; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-  .bubble::before { content: ""; position: absolute; left: -6px; top: 10px; width: 10px; height: 10px; background: var(--panel2); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+  .bubble { grid-column: 1 / -1; position: relative; margin-top: 4px; padding: 9px 11px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); font-size: 12.5px; color: #e4e4e7; line-height: 1.5; max-height: 168px; overflow-y: auto; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+  .bubble::before { content: ""; position: absolute; left: 40px; top: -6px; width: 10px; height: 10px; background: var(--panel2); border-left: 1px solid var(--line); border-top: 1px solid var(--line); transform: rotate(45deg); }
+  .bubble .ago { display: block; margin: 4px 0 0; }
   .bubble:empty { display: none; }
   .bubble .ago { color: var(--faint); font: 10.5px var(--mono); margin-left: 4px; }
   /* thought cloud */
@@ -734,6 +735,7 @@ function seatLine(id) {
 }
 function renderFloor() {
   const seats = state?.seats || {};
+  const scrolled = [...document.querySelectorAll("#seats .bubble")].map((b) => b.scrollTop);
   $("seats").innerHTML = FLOOR.map((f) => {
     const st = seats[f.id] || { state: "idle", since: 0 };
     const line = seatLine(f.id);
@@ -744,10 +746,11 @@ function renderFloor() {
       <div class="av"><div class="cloud"><div class="puff"></div><div class="tail1"></div><div class="tail2"></div><div class="dots"><i></i><i></i><i></i></div></div>
         <div class="zzz"><span>z</span><span>z</span><span>z</span></div>
         <svg viewBox="0 0 80 100" role="img" aria-label="${esc(f.who)}, the ${esc(f.name)}">${AVATARS[f.animal]}</svg></div>
-      <div><div class="name" style="color:${f.color}">${esc(f.name)} ${tip(f.tip)}</div><div class="state">${esc(f.who)} · ${label}</div>
-        <div class="bubble">${line ? `${esc(line.text)}<span class="ago">${ago(line.ts)}</span>` : ""}</div></div>
+      <div class="who-col"><div class="name" style="color:${f.color}">${esc(f.name)} ${tip(f.tip)}</div><div class="state">${esc(f.who)}</div><div class="state mode">${label}</div></div>
+      <div class="bubble">${line ? `${esc(line.text)}<span class="ago">${ago(line.ts)}</span>` : ""}</div>
     </div>`;
   }).join("");
+  document.querySelectorAll("#seats .bubble").forEach((b, i) => { b.scrollTop = scrolled[i] || 0; });
   const busy = FLOOR.filter((f) => seats[f.id]?.state === "thinking").map((f) => f.name);
   $("floorNote").textContent = busy.length ? `${busy.join(" and ")} working` : "between rounds";
 }
