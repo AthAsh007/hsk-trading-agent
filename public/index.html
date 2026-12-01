@@ -455,8 +455,8 @@
   </section>
 
   <section class="card s6" id="positions-sec">
-    <div class="ch"><h2>Open positions <button class="i" type="button" data-tip="Assets the desk holds right now.&#10;Avg cost: the average price paid.&#10;Mark: the current pool price.&#10;Unrealized: gain or loss if sold now.">i</button></h2></div>
-    <div class="scroll"><table id="positions"><thead><tr><th data-sort="marketId">Asset</th><th class="r" data-sort="qty">Amount</th><th class="r" data-sort="avgCost">Avg cost</th><th class="r" data-sort="mark">Mark</th><th class="r" data-sort="value">Value</th><th class="r" data-sort="unrealized">Unrealized</th></tr></thead><tbody></tbody></table></div>
+    <div class="ch"><h2>Open positions <button class="i" type="button" data-tip="Assets the desk holds right now.&#10;Avg price: the average pool price paid, before fees.&#10;Mark: the current pool price.&#10;Unrealized: gain or loss from the price move alone, before fees.&#10;Fees: the 0.3% pool fees paid to buy what is still held.">i</button></h2></div>
+    <div class="scroll"><table id="positions"><thead><tr><th data-sort="marketId">Asset</th><th class="r" data-sort="qty">Amount</th><th class="r" data-sort="avgPrice">Avg price</th><th class="r" data-sort="mark">Mark</th><th class="r" data-sort="value">Value</th><th class="r" data-sort="unrealizedBeforeFees">Unrealized</th><th class="r" data-sort="fees">Fees</th></tr></thead><tbody></tbody></table></div>
   </section>
   <section class="card s6" id="trades-sec">
     <div class="ch"><h2>Trade history <button class="i" type="button" data-tip="Every completed swap, newest first. On testnet and mainnet, the Tx link opens the transaction on the HashKey Chain explorer.">i</button></h2></div>
@@ -671,7 +671,10 @@ function render(s) {
   $("mktNote").textContent = s.markets[0]?.ts ? "updated " + hhmm(s.markets[0].ts) : "";
 
   // positions
-  $("positions").tBodies[0].innerHTML = p.positions.length ? sorted("positions", p.positions).map((x) => `<tr><td>${esc(x.marketId)}</td><td class="r">${sig(x.qty)}</td><td class="r">${sig(x.avgCost)}</td><td class="r">${sig(x.mark)}</td><td class="r">${fmt(x.value)}</td><td class="r"><span class="${cls(x.unrealized)}">${signed(x.unrealized)}</span> <span class="muted">${pct(x.unrealizedPct)}</span></td></tr>`).join("") : `<tr><td colspan="6" class="none">No open positions. The desk is fully in ${esc(cur)}.</td></tr>`;
+  $("positions").tBodies[0].innerHTML = p.positions.length ? sorted("positions", p.positions).map((x) => {
+    const u = x.unrealizedBeforeFees ?? x.unrealized, up = x.unrealizedBeforeFeesPct ?? x.unrealizedPct;
+    return `<tr><td>${esc(x.marketId)}</td><td class="r">${sig(x.qty)}</td><td class="r">${sig(x.avgPrice ?? x.avgCost)}</td><td class="r">${sig(x.mark)}</td><td class="r">${fmt(x.value)}</td><td class="r"><span class="${cls(u)}">${signed(u)}</span> <span class="muted">${pct(up)}</span></td><td class="r muted">${fmt(x.fees ?? 0)}</td></tr>`;
+  }).join("") : `<tr><td colspan="7" class="none">No open positions. The desk is fully in ${esc(cur)}.</td></tr>`;
   $("fills").tBodies[0].innerHTML = s.fills.length ? sorted("fills", s.fills).map((f) => `<tr><td>${hhmm(f.ts)}</td><td><span class="side ${f.side === "buy" ? "buy" : "sell"}">${esc(f.side)}</span></td><td>${esc(f.marketId)}</td><td class="r">${sig(f.baseQty)}</td><td class="r">${sig(f.price, 6)}</td><td class="r">${fmt(f.quoteQty)}</td><td>${f.txHash ? `<a target="_blank" rel="noopener" href="${esc(s.explorer)}/tx/${esc(f.txHash)}">${esc(f.txHash.slice(0, 10))}…</a>` : `<span class="muted" data-tip="Simulated trade, no transaction.">paper</span>`}</td></tr>`).join("") : `<tr><td colspan="7" class="none">No trades yet. The desk only trades when the analyst, the risk officer and every risk rule agree.</td></tr>`;
 
   // Value before fees: fees are a cost of trading with their own box, so they do not pull the line down.

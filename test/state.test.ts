@@ -130,3 +130,19 @@ test("chat command parser (English and Korean)", () => {
   assert.equal(parseCommand("/kill")?.command, "kill");
   assert.equal(parseCommand("what do you think about the market"), undefined);
 });
+
+test("open positions carry their entry fee separately: price-only unrealized is zero at the fill price", async () => {
+  const { Portfolio } = await import("../src/state/portfolio");
+  const p = new Portfolio();
+  p.init({ cash: 1000, positions: [], quoteSymbol: "tUSDT" });
+  // Spend 100 with a 0.3% fee at a pool price of 2: get 49.85 base.
+  p.apply({ orderId: "a", marketId: "X", side: "buy", baseQty: 49.85, quoteQty: 100, price: 100 / 49.85, feeQuote: 0.3, mode: "paper", ts: 1 } as any);
+  const pos = p.view({ X: 2 }).positions[0];
+  assert.ok(Math.abs(pos.fees! - 0.3) < 1e-9);
+  assert.ok(Math.abs(pos.avgPrice - 2) < 1e-9, `avg price ${pos.avgPrice}`);
+  assert.ok(Math.abs(pos.unrealizedBeforeFees) < 1e-9);
+  assert.ok(pos.unrealized < 0, "the net figure still includes the fee");
+  // Sell half: half of the entry fee goes with it.
+  p.apply({ orderId: "b", marketId: "X", side: "sell", baseQty: 24.925, quoteQty: 49.7, price: 2, feeQuote: 0.15, mode: "paper", ts: 2 } as any);
+  assert.ok(Math.abs(p.view({ X: 2 }).positions[0].fees! - 0.15) < 1e-9);
+});

@@ -59,13 +59,24 @@ export interface MarketView {
 export interface Position {
   marketId: string;
   qty: number; // base units
-  avgCost: number; // quote per base
+  avgCost: number; // quote per base, including the pool fee paid to buy
+  /** Pool fees paid to build what is still held (cut pro rata when part is sold). */
+  fees?: number;
 }
 
 export interface PortfolioView {
   quoteSymbol: string;
   cash: number; // quote units
-  positions: (Position & { mark: number; value: number; unrealized: number; unrealizedPct: number })[];
+  positions: (Position & {
+    mark: number;
+    value: number;
+    unrealized: number;
+    unrealizedPct: number;
+    /** Before fees: average price paid without the pool fee, and the gain or loss from price alone. */
+    avgPrice: number;
+    unrealizedBeforeFees: number;
+    unrealizedBeforeFeesPct: number;
+  })[];
   equity: number;
   realized: number;
   unrealized: number;

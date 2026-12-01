@@ -52,11 +52,13 @@ export class Portfolio {
     if (f.side === "buy") {
       const qty = p.qty + f.baseQty;
       p.avgCost = qty > 0 ? (p.qty * p.avgCost + f.quoteQty) / qty : 0;
+      p.fees = (p.fees ?? 0) + (Number.isFinite(f.feeQuote) ? f.feeQuote : 0);
       p.qty = qty;
       this.cash -= f.quoteQty;
     } else {
       const sold = Math.min(f.baseQty, p.qty);
       this.realized += f.quoteQty - sold * p.avgCost;
+      if (p.qty > 0) p.fees = (p.fees ?? 0) * Math.max(0, 1 - sold / p.qty);
       p.qty -= f.baseQty;
       this.cash += f.quoteQty;
     }
@@ -106,7 +108,20 @@ export class Portfolio {
       const mark = marks[p.marketId] ?? p.avgCost;
       const value = p.qty * mark;
       const unrealized = (mark - p.avgCost) * p.qty;
-      return { ...p, mark, value, unrealized, unrealizedPct: p.avgCost > 0 ? ((mark - p.avgCost) / p.avgCost) * 100 : 0 };
+      const fees = p.fees ?? 0;
+      const avgPrice = p.qty > 0 ? Math.max(0, p.avgCost - fees / p.qty) : p.avgCost;
+      const unrealizedBeforeFees = (mark - avgPrice) * p.qty;
+      return {
+        ...p,
+        fees,
+        mark,
+        value,
+        unrealized,
+        unrealizedPct: p.avgCost > 0 ? ((mark - p.avgCost) / p.avgCost) * 100 : 0,
+        avgPrice,
+        unrealizedBeforeFees,
+        unrealizedBeforeFeesPct: avgPrice > 0 ? ((mark - avgPrice) / avgPrice) * 100 : 0,
+      };
     });
     const unrealized = positions.reduce((a, p) => a + p.unrealized, 0);
     const equity = this.equity(marks);
