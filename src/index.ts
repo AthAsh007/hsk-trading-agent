@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PoolReader, Trader } from "./chain/client";
 import { loadConfig, loadDotEnv } from "./config";
@@ -9,10 +10,28 @@ import { Journal } from "./state/journal";
 import { SettingsStore } from "./state/settings";
 import { TelegramBot } from "./telegram/bot";
 
+/**
+ * One folder per mode, as before. If that folder's journal was started in another quote currency
+ * (the testnet moved from WHSK to tUSDT), use "<mode>-<quote>" instead, so old books are kept and never mixed in.
+ */
+function pickDataDir(root: string, mode: string, quote: string): string {
+  const plain = join(root, mode);
+  const file = join(plain, "journal.jsonl");
+  if (!existsSync(file)) return plain;
+  try {
+    const first = JSON.parse(readFileSync(file, "utf8").split("\n", 1)[0]);
+    const was = first?.type === "init" ? first.data?.quoteSymbol : undefined;
+    if (was && was !== quote) return join(root, `${mode}-${quote.toLowerCase()}`);
+  } catch {
+    // A damaged journal is handled by Journal itself.
+  }
+  return plain;
+}
+
 async function main(): Promise<void> {
   loadDotEnv();
   const config = loadConfig();
-  const dataDir = join(config.dataDir, config.mode);
+  const dataDir = pickDataDir(config.dataDir, config.mode, config.markets[0].quote.symbol);
   const log = (msg: string) => console.log(`${new Date().toISOString()} ${msg}`);
 
   const reader = new PoolReader(config.priceNetwork);

@@ -2,6 +2,7 @@
 // (English or Korean) is mapped to the same commands. Every change is clamped to the hard ceilings.
 import type { Desk } from "../desk/desk";
 import { ChatIntent } from "../desk/schemas";
+import { findMarketId } from "../market/ids";
 import type { Journal } from "../state/journal";
 import type { SettingsStore } from "../state/settings";
 import type { LlmClient, RiskLevel, Settings } from "../types";
@@ -132,8 +133,8 @@ The user is a visitor. For questions, use command "chat" and answer in reply (2-
   if (!intent) return ko ? "명령을 이해하지 못했습니다. 'help' 또는 '도움말'을 입력하세요." : "I didn't get that. Type 'help' for commands.";
   if (role === "public" && !PUBLIC_COMMANDS.has(intent.command)) {
     return ko
-      ? "이 명령은 데스크 운영자만 사용할 수 있습니다. 상태, 이유, 포지션을 묻거나 '매수 SWA 0.005'처럼 거래를 제안해 보세요."
-      : "Only the desk owner can do that. You can ask questions (status, why, positions) or suggest a trade, e.g. 'buy SWA 0.005'.";
+      ? "이 명령은 데스크 운영자만 사용할 수 있습니다. 상태, 이유, 포지션을 묻거나 '매수 tWETH 5'처럼 거래를 제안해 보세요."
+      : "Only the desk owner can do that. You can ask questions (status, why, positions) or suggest a trade, e.g. 'buy tWETH 5'.";
   }
   return run(intent, deps, lang, by, role);
 }
@@ -156,8 +157,8 @@ async function run(i: ChatIntent, deps: ChatDeps, lang: Lang, by: string, role: 
     case "help":
       if (role === "public")
         return ko
-          ? "누구나 사용 가능: 상태, 포지션, 손익, 거래, 이유, 자유 질문, 거래 제안 (예: 매수 SWA 0.005). 제안은 분석가, 리스크 담당, 리스크 엔진을 모두 통과해야 체결됩니다."
-          : "Anyone can: ask status, positions, pnl, trades, why, or any question in plain English or Korean, and suggest a trade (e.g. buy SWA 0.005). A suggestion trades only if the risk officer and every risk rule approve it.";
+          ? "누구나 사용 가능: 상태, 포지션, 손익, 거래, 이유, 자유 질문, 거래 제안 (예: 매수 tWETH 5). 제안은 분석가, 리스크 담당, 리스크 엔진을 모두 통과해야 체결됩니다."
+          : "Anyone can: ask status, positions, pnl, trades, why, or any question in plain English or Korean, and suggest a trade (e.g. buy tWETH 5). A suggestion trades only if the risk officer and every risk rule approve it.";
       return ko
         ? "명령: 상태, 포지션, 손익, 거래, 이유, 크기 50, 빈도 120, 손절 5, 리스크 낮음|보통|높음, 자산 HSK,ETH, 매수 HSK 20, 매도 HSK 20, 정지, 재개, 긴급정지, 긴급해제, 실행"
         : "Commands: status, positions, pnl, trades, why, size 50, freq 120, cooldown 300, trades 4, stop 5, tp 8, slippage 50, loss 30, risk low|medium|high, assets HSK,ETH, buy HSK 20, sell HSK 20, pause, resume, kill, unkill, run";
@@ -211,11 +212,11 @@ async function run(i: ChatIntent, deps: ChatDeps, lang: Lang, by: string, role: 
         : `Risk ${i.level}: ${fmt(n.maxTradeQuote)} per trade, ${fmt(n.maxPositionQuote)} per asset, stop-loss ${n.stopLossPct}%, slippage ${n.maxSlippageBps} bps, ${n.maxTradesPerHour} trades/hour`;
     }
     case "targets": {
-      const want = (i.assets ?? []).map((a) => a.toUpperCase().replace(/^W(HSK|ETH|BTC)$/, "$1"));
-      const valid = want.filter((a) => deps.marketIds.includes(a));
+      const want = i.assets ?? [];
+      const valid = [...new Set(want.map((a) => findMarketId(a, deps.marketIds)).filter((a): a is string => !!a))];
       if (!valid.length) return ko ? `가능한 자산: ${deps.marketIds.join(", ")}` : `Available assets: ${deps.marketIds.join(", ")}`;
       change(deps, { targets: valid }, by);
-      const skipped = want.filter((a) => !valid.includes(a));
+      const skipped = want.filter((a) => !findMarketId(a, deps.marketIds));
       return (ko ? `거래 대상: ${valid.join(", ")}` : `Now trading: ${valid.join(", ")}`) + (skipped.length ? (ko ? ` (알 수 없음: ${skipped.join(", ")})` : ` (unknown: ${skipped.join(", ")})`) : "");
     }
     case "pause":
@@ -233,9 +234,10 @@ async function run(i: ChatIntent, deps: ChatDeps, lang: Lang, by: string, role: 
       return ko ? "긴급정지 해제. 데스크는 아직 정지 상태입니다. '재개'로 시작하세요." : "Kill switch off. The desk is still paused; send 'resume' to start trading.";
     case "buy":
     case "sell": {
-      const id = (i.assets?.[0] ?? "").toUpperCase().replace(/^W(HSK|ETH|BTC)$/, "$1");
+      const id = findMarketId(i.assets?.[0], deps.marketIds);
       const v = Number(i.value);
-      if (!deps.marketIds.includes(id) || !(v > 0)) return ko ? "예: 매수 HSK 20" : `Format: ${i.command} HSK 20 (amount in ${cur})`;
+      const ex = deps.marketIds[0] ?? "HSK";
+      if (!id || !(v > 0)) return ko ? `예: 매수 ${ex} 20` : `Format: ${i.command} ${ex} 20 (amount in ${cur})`;
       const out = role === "public" ? await desk.visitorSuggestion(i.command, id, v) : await desk.chatOrder(i.command, id, v);
       return out;
     }

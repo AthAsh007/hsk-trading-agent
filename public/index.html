@@ -191,6 +191,31 @@
   .flash { animation: flash 1.2s ease-out; }
   @keyframes flash { 0% { box-shadow: 0 0 0 2px #60a5fa88; } 100% { box-shadow: 0 0 0 2px #60a5fa00; } }
 
+  /* right now strip */
+  .now { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; align-items: center; padding: 14px 16px; }
+  .now-main { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+  .now-main .out { flex: none; margin-top: 1px; }
+  .now-why { min-width: 0; }
+  .now-why b { display: block; font-size: 14px; }
+  .now-why span { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .tally { display: flex; gap: 18px; flex-wrap: wrap; }
+  .tally div { text-align: right; }
+  .tally b { display: block; font: 600 18px/1.2 var(--mono); }
+  .tally span { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+  .tally .t-trade b { color: var(--green); } .tally .t-veto b { color: var(--violet); } .tally .t-blocked b { color: var(--amber); }
+  .progress { grid-column: 1 / -1; height: 3px; border-radius: 99px; background: var(--panel2); overflow: hidden; }
+  .progress > i { display: block; height: 100%; width: 0; background: var(--blue); transition: width 1s linear; }
+
+  /* collapsed hold runs */
+  details.round > summary { list-style: none; cursor: pointer; }
+  details.round > summary::-webkit-details-marker { display: none; }
+  details.round > summary .t::after { content: " ▸"; }
+  details.round[open] > summary .t::after { content: " ▾"; }
+  details.round:not([open]) > summary { border-bottom: 0; }
+  .runwhy { padding: 0 12px 10px; color: var(--muted); font-size: 12.5px; }
+  details.round[open] .runwhy { display: none; }
+  .idle { color: var(--amber); font-size: 12px; margin-top: 2px; }
+
   footer { max-width: 1400px; margin: 0 auto; padding: 4px 20px 32px; color: var(--faint); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
   footer .link { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; text-decoration: underline; }
 
@@ -199,6 +224,7 @@
     .bar { padding: 10px 16px; } main { padding: 12px 16px 20px; gap: 10px; } footer { padding: 4px 16px 28px; }
     .s3, .s6 { grid-column: span 12; } .steps { grid-template-columns: 1fr; } .step::after { display: none; }
     .kpi .val { font-size: 22px; } .chart { height: 170px; } .chatlog { height: 280px; }
+    .now { grid-template-columns: 1fr; } .tally { justify-content: space-between; } .tally div { text-align: left; }
   }
 </style>
 </head>
@@ -248,6 +274,12 @@
       <div class="step c-amber"><b>Risk engine</b><span>Fixed rules in code: trade size, cooldowns, daily loss, slippage, pool depth. No model or chat message can override them.</span></div>
       <div class="step c-green"><b>Executor</b><span>Gets a quote from HSKSwap, sets a minimum output, and sends the swap from the desk wallet.</span></div>
     </div>
+  </section>
+
+  <section class="card s12 now" id="now" aria-live="polite">
+    <div class="now-main"><span class="out hold" id="nowOut">Waiting</span><div class="now-why"><b id="nowWhat">Waiting for the first round</b><span id="nowWhy"></span></div></div>
+    <div class="tally" id="tally" data-tip="Outcomes of the rounds shown in Desk rounds below."></div>
+    <div class="progress" data-tip="Time until the next decision round."><i id="nowBar"></i></div>
   </section>
 
   <section class="card s3 kpi" id="overview">
@@ -498,17 +530,28 @@ function marketCard(m, series, st, cur) {
       <span class="badge" data-tip="The pool's trading fee, paid on every swap.">fee ${m.fee / 10000}%</span>
       <span class="badge ${target ? "on" : ""}" data-tip="${target ? "The desk is allowed to trade this market." : "The desk watches this market but will not trade it."}">${target ? "trading" : "watching"}</span></span></div>
     <div class="mkt-p"><span class="px">${sig(m.price)}</span><span class="${cls(ch)}">${ok(ch) ? pct(ch) : ""}</span></div>
-    <div class="muted" style="font-size:12px">${esc(m.pair.split("/")[1] || cur)} per ${esc(m.pair.split("/")[0])} on HSKSwap</div>
+    <div class="muted" style="font-size:12px">${esc(m.pair.split("/")[1] || cur)} per ${esc(m.pair.split("/")[0])} on HSKSwap${m.pool && state?.explorer ? ` · <a target="_blank" rel="noopener" href="${esc(state.explorer)}/address/${esc(m.pool)}">pool</a>` : ""}</div>
+    ${idleNote(series)}
     ${spark(series)}
     <div class="stats">
       ${stat("Trend", "Compares a fast (8-sample) and slow (21-sample) moving average of the price. Up means the fast one is above: recent prices are higher than the longer average.", trend)}
       ${stat("RSI", "Relative Strength Index, 0 to 100. Above 70: the price rose fast and may pull back. Below 30: it fell fast and may bounce.", rsi)}
       ${stat("Volatility", "How much the price moves from one sample to the next (standard deviation of returns). 0 means the price has not moved.", ok(ind.volatility) ? ind.volatility.toFixed(3) + "%" : "-")}
       ${stat("Pool depth", "Liquidity near the current price, in " + cur + ". Deeper pools absorb larger trades with less price impact.", fmt(m.liquidityQuote) + " " + esc(cur))}
-      ${stat("vs Gate.io", "Gap between the HSKSwap price and the Gate.io price, in basis points (100 bps = 1%). Green: the pool is cheaper. Red: the pool is more expensive. Testnet tokens have no Gate.io listing.", ref)}
+      ${stat("vs Gate.io", "Gap between the HSKSwap price and the Gate.io price, in basis points (100 bps = 1%). Green: the pool is cheaper. Red: the pool is more expensive. Testnet tokens (tHSK, tWETH, tWBTC) are compared with the real coin on Gate.io.", ref)}
       ${stat("Samples", "Price readings collected since the desk started. Indicators need 21 to warm up.", ind.samples ?? "-")}
     </div>
   </div>`;
+}
+/* A pool nobody trades has a frozen price; say so, because it is why the desk holds. */
+function idleNote(series) {
+  if (!series || series.length < 10) return "";
+  const lastP = series[series.length - 1].price;
+  let i = series.length - 1;
+  while (i > 0 && series[i - 1].price === lastP) i--;
+  if (i > 0) return "";
+  const mins = Math.round((series[series.length - 1].ts - series[0].ts) / 60000);
+  return mins >= 5 ? `<div class="idle" data-tip="No one has swapped in this pool while the desk was watching, so there is no price move to trade on.">No price change in the last ${mins >= 120 ? Math.round(mins / 60) + " h" : mins + " min"}</div>` : "";
 }
 function spark(series) {
   if (!series || series.length < 2) return `<svg class="spark"></svg>`;
@@ -618,22 +661,51 @@ function renderRounds() {
   const cur = state?.portfolio.quoteSymbol || "";
   const groups = new Map();
   for (const e of events) { const k = e.round ?? 0; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
-  const keys = [...groups.keys()].sort((a, b) => b - a).slice(0, 40);
-  $("rounds").innerHTML = keys.length ? keys.map((k) => {
+  const keys = [...groups.keys()].sort((a, b) => b - a).slice(0, 60);
+  // Back-to-back holds say the same thing, so they fold into one card; anything else stays on its own.
+  const blocks = [];
+  for (const k of keys) {
+    const list = groups.get(k), o = outcome(list, cur);
+    const prev = blocks[blocks.length - 1];
+    if (o[0] === "hold" && prev && prev.kind === "hold") prev.keys.push(k);
+    else blocks.push({ kind: o[0], label: o[1], keys: [k] });
+  }
+  const one = (k) => {
     const list = groups.get(k), [c, label] = outcome(list, cur), ts = list[list.length - 1].ts;
     return `<div class="round"><div class="round-h"><span class="out ${c}">${label}</span><span class="t">Round ${k} · ${hhmm(ts)}</span></div>${list.map((e) => eventSeat(e, cur)).join("")}</div>`;
+  };
+  const wasOpen = new Set([...document.querySelectorAll("#rounds details[open]")].map((d) => d.dataset.k));
+  $("rounds").innerHTML = blocks.length ? blocks.map((b) => {
+    if (b.keys.length === 1) return one(b.keys[0]);
+    const newest = groups.get(b.keys[0]), oldest = groups.get(b.keys[b.keys.length - 1]);
+    const why = newest.find((e) => e.type === "proposal")?.proposal.reason || "";
+    return `<details class="round" data-k="${b.keys[b.keys.length - 1]}"${wasOpen.has(String(b.keys[b.keys.length - 1])) ? " open" : ""}><summary class="round-h"><span class="out hold">Held × ${b.keys.length}</span><span class="t">Rounds ${b.keys[b.keys.length - 1]}–${b.keys[0]} · ${hhmm(oldest[0].ts)}–${hhmm(newest[newest.length - 1].ts)}</span></summary>
+      <div class="runwhy">Latest reason: ${esc(why)}</div>${b.keys.map((k) => one(k)).join("")}</details>`;
   }).join("") : `<div class="empty" style="height:160px">No rounds yet. The first one starts within a minute of the desk starting.</div>`;
-  const counts = { trade: 0, hold: 0, other: 0 };
-  keys.forEach((k) => { const c = outcome(groups.get(k), cur)[0]; counts[c === "trade" ? "trade" : c === "hold" ? "hold" : "other"]++; });
-  $("roundNote").textContent = keys.length ? `last ${keys.length}: ${counts.trade} traded, ${counts.hold} held, ${counts.other} stopped` : "";
+  const counts = { trade: 0, hold: 0, veto: 0, blocked: 0 };
+  keys.forEach((k) => { const c = outcome(groups.get(k), cur)[0]; if (c in counts) counts[c]++; });
+  $("roundNote").textContent = keys.length ? `last ${keys.length}: ${counts.trade} traded, ${counts.hold} held, ${counts.veto + counts.blocked} stopped` : "";
+  $("tally").innerHTML = keys.length ? [["t-trade", counts.trade, "traded"], ["", counts.hold, "held"], ["t-veto", counts.veto, "vetoed"], ["t-blocked", counts.blocked, "blocked"]]
+    .map(([c, n, l]) => `<div class="${c}"><b>${n}</b><span>${l}</span></div>`).join("") + `<div><b>${keys.length}</b><span>rounds shown</span></div>` : "";
+  // Right now: the newest finished round, in one line.
+  if (keys.length) {
+    const list = groups.get(keys[0]), [c, label] = outcome(list, cur);
+    const prop = list.find((e) => e.type === "proposal")?.proposal;
+    const last = [...list].reverse().find((e) => e.type === "review" || e.type === "blocked" || e.type === "error");
+    const why = last?.type === "blocked" ? last.check.reason : last?.type === "review" && c === "veto" ? last.review.reason : last?.type === "error" ? last.message : prop?.reason;
+    $("nowOut").className = "out " + c; $("nowOut").textContent = label;
+    $("nowWhat").textContent = `Round ${keys[0]}, ${ago(list[list.length - 1].ts)}` + (prop && prop.action !== "hold" ? `: ${prop.action} ${prop.marketId || ""}` : "");
+    $("nowWhy").textContent = why || "";
+  }
 }
 
 /* next-round countdown */
 function tickNext() {
   const st = state?.settings;
   const lastTs = events.reduce((m, e) => e.type === "proposal" && e.proposal.source !== "visitor" && e.proposal.source !== "chat" ? Math.max(m, e.ts) : m, 0);
-  if (!st || st.killSwitch || st.paused || !lastTs) { $("next").style.display = "none"; return; }
+  if (!st || st.killSwitch || st.paused || !lastTs) { $("next").style.display = "none"; $("nowBar").style.width = "0"; return; }
   const left = Math.round((lastTs + st.decisionIntervalSec * 1000 - Date.now()) / 1000);
+  $("nowBar").style.width = Math.max(0, Math.min(100, 100 - (left / st.decisionIntervalSec) * 100)) + "%";
   $("next").style.display = "";
   $("next").textContent = left > 0 ? `Next round in ${left}s` : "Next round any moment";
   $("next").setAttribute("data-tip", `The analyst makes a call every ${st.decisionIntervalSec} seconds. The round can take a few seconds longer while the AI models answer.`);

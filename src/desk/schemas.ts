@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Proposal, RiskReview } from "../types";
+import { findMarketId } from "../market/ids";
 
 export const AnalystOutput = z.object({
   action: z.enum(["buy", "sell", "hold"]),
@@ -21,8 +22,8 @@ export function parseProposal(raw: unknown, validMarkets: string[]): Proposal {
   if (!r.success) return { action: "hold", confidence: 0, reason: `analyst output was invalid, holding (${r.error.issues[0]?.message ?? "schema"})`, source: "llm" };
   const o = r.data;
   if (o.action === "hold") return { action: "hold", confidence: o.confidence, reason: o.reason, source: "llm" };
-  const id = (o.marketId ?? "").toUpperCase();
-  if (!validMarkets.includes(id)) return { action: "hold", confidence: 0, reason: `analyst picked unknown market "${o.marketId}", holding`, source: "llm" };
+  const id = findMarketId(o.marketId, validMarkets);
+  if (!id) return { action: "hold", confidence: 0, reason: `analyst picked unknown market "${o.marketId}", holding`, source: "llm" };
   if (!o.sizeQuote || o.sizeQuote <= 0) return { action: "hold", confidence: 0, reason: "analyst gave no size, holding", source: "llm" };
   return { action: o.action, marketId: id, sizeQuote: o.sizeQuote, confidence: o.confidence, reason: o.reason, source: "llm" };
 }

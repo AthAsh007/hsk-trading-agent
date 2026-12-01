@@ -61,7 +61,7 @@ The dashboard is open to everyone. Visitors (no token) can:
 
 - watch prices, the live desk debate, positions, P&L and every trade with its explorer link
 - ask the desk anything in English or Korean ("why did you buy?", "지금 포지션 알려줘")
-- suggest a trade (`buy SWA 0.005`). A suggestion is capped at half the per-trade limit, the desk takes one every 3 minutes from all visitors together, and it trades only if the risk officer and every risk rule approve it
+- suggest a trade (`buy tWETH 5`). A suggestion is capped at half the per-trade limit, the desk takes one every 3 minutes from all visitors together, and it trades only if the risk officer and every risk rule approve it
 
 Only the owner (`?token=` with `DASHBOARD_TOKEN`) can change limits, risk level or targets, pause, resume, or use the kill switch.
 
@@ -152,7 +152,7 @@ HSK Chain mainnet (177), RPC `https://mainnet.hsk.xyz`:
 
 A second V3 deployment (factory `0xD136…65D4`, router `0x1f38…dc64`) shares the same WHSK, but its WHSK/USDT pools hold under 6 WHSK. It is not used.
 
-HSK testnet (133), RPC `https://testnet.hsk.xyz`: SwapRouter02 `0xa6914E66690c6794244B5f66a09eAEbf66254237`, factory `0x2dC2c21D1049F786C535bF9d45F999dB5474f3A0`, WHSK `0xca8aaceec5db1e91b9ed3a344ba026c4a2b3ebf6`, SWA/WHSK pool `0x229e13454e67c76c7770388a95b0b9a31096b2e5`. Testnet pool prices are set by whoever seeded them and don't track the market.
+HSK testnet (133), RPC `https://testnet.hsk.xyz`: SwapRouter02 `0xa6914E66690c6794244B5f66a09eAEbf66254237`, factory `0x2dC2c21D1049F786C535bF9d45F999dB5474f3A0`, WHSK `0xca8aaceec5db1e91b9ed3a344ba026c4a2b3ebf6`, tUSDT `0x5a59130edc19ee24151d2e87464e053eea5cc1cd` (6 decimals). The desk trades the deep testnet set, about 50M tUSDT per pool: tHSK/tUSDT `0x435cb3e69b3c079efffdb94b0ab97d12a3d39dfa`, tUSDT/tWETH `0xb0875232303b21b1f5f3e6d4958cba3c3d595107`, tUSDT/tWBTC `0xa6c3aaf23053b788cb9e8c4e29b8de1bbe27c93f`. An operator contract rebalances them toward real prices, so they move and the desk compares them with Gate.io (HSK_USDT, ETH_USDT, BTC_USDT). The wallet gets tUSDT from the faucet contract `0x4e60901ec6ac8dd9f6b8e6ff152d66966da44240` (`claim()` mints 10,000 tUSDT). The first testnet market, SWA/WHSK `0x229e13454e67c76c7770388a95b0b9a31096b2e5`, was thin and never moved; it can be put back with `MARKETS_JSON`.
 
 ## Project layout
 

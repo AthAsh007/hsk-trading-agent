@@ -2,6 +2,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { z } from "zod";
 import type { Ceilings, Market, Mode, RiskLevel, Settings } from "./types";
 import type { Route } from "./desk/llm";
+import { findMarketId } from "./market/ids";
 
 // ---- Network constants. Every address here was checked on-chain (see README "Verified addresses"). ----
 
@@ -64,15 +65,46 @@ export const MAINNET_MARKETS: Market[] = [
   },
 ];
 
+// The deep testnet set on HSKSwap's testnet factory: about 50M tUSDT per pool, created 2026-11-21.
+// An operator contract (0x0665…c4cf) rebalances them toward real prices, so they move and Gate.io works as the reference.
+// tUSDT: claim() on the faucet contract 0x4e60901ec6ac8dd9f6b8e6ff152d66966da44240 mints 10,000 to the caller.
+const TUSDT = { symbol: "tUSDT", address: "0x5a59130edc19ee24151d2e87464e053eea5cc1cd", decimals: 6 } as const;
+
 export const TESTNET_MARKETS: Market[] = [
   {
-    id: "SWA",
-    base: { symbol: "SWA", address: "0xd3c832588633bfceb7b3cd68ced3b15f99c270a3", decimals: 18 },
-    quote: { symbol: "WHSK", address: TESTNET.whsk, decimals: 18 },
+    id: "tHSK",
+    base: { symbol: "tHSK", address: "0x4b7f5d3ae4b159b8bae47ea5e7d4c9381686fb5c", decimals: 18 },
+    quote: TUSDT,
     fee: 3000,
-    pool: "0x229e13454e67c76c7770388a95b0b9a31096b2e5",
+    pool: "0x435cb3e69b3c079efffdb94b0ab97d12a3d39dfa",
+    refPair: "HSK_USDT",
+  },
+  {
+    id: "tWETH",
+    base: { symbol: "tWETH", address: "0x6dbf8fe17c6cd855119945d17f6890c97d9f6d49", decimals: 18 },
+    quote: TUSDT,
+    fee: 3000,
+    pool: "0xb0875232303b21b1f5f3e6d4958cba3c3d595107",
+    refPair: "ETH_USDT",
+  },
+  {
+    id: "tWBTC",
+    base: { symbol: "tWBTC", address: "0xe82ca07081a5ddce2ec220f81156ae8a18cd14d8", decimals: 8 },
+    quote: TUSDT,
+    fee: 3000,
+    pool: "0xa6c3aaf23053b788cb9e8c4e29b8de1bbe27c93f",
+    refPair: "BTC_USDT",
   },
 ];
+
+/** The first testnet market (thin, never moves). Kept so it can be put back with MARKETS_JSON. */
+export const TESTNET_SWA_MARKET: Market = {
+  id: "SWA",
+  base: { symbol: "SWA", address: "0xd3c832588633bfceb7b3cd68ced3b15f99c270a3", decimals: 18 },
+  quote: { symbol: "WHSK", address: TESTNET.whsk, decimals: 18 },
+  fee: 3000,
+  pool: "0x229e13454e67c76c7770388a95b0b9a31096b2e5",
+};
 
 // ---- Env parsing ----
 
@@ -229,7 +261,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (e.OPENROUTER_API_KEY && paid.length) throw new Error(`OPENROUTER_MODELS may only list free models (ending in ":free", or "openrouter/free"). Remove: ${paid.join(", ")}`);
 
   const ids = markets.map((m) => m.id);
-  const targets = e.TARGETS ? e.TARGETS.split(",").map((s) => s.trim().toUpperCase()).filter((s) => ids.includes(s)) : ids;
+  const targets = e.TARGETS ? [...new Set(e.TARGETS.split(",").map((s) => findMarketId(s, ids)).filter((s): s is string => !!s))] : ids;
 
   return {
     mode,
