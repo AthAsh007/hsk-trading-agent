@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HSK Trading Desk</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-10%20-105%20362%20362%22%3E%3Cpath%20d%3D%22M191.274%200.974222C194.063%200.974725%20196.737%202.08241%20198.709%204.05441L338.382%20143.689C340.734%20146.041%20339.069%20150.063%20335.742%20150.063H274.752C271.963%20150.063%20269.288%20148.955%20267.315%20146.982C253.825%20133.492%20267.31%20146.977%20267.315%20146.982L196.777%2076.4455C194.425%2074.0935%20190.404%2075.7589%20190.403%2079.0851V109.184C190.403%20145.527%20146.464%20163.728%20120.766%20138.03L59.1837%2076.4475C56.8317%2074.0955%2052.8099%2075.7609%2052.8097%2079.0871V144.799C52.8097%20147.703%2050.4554%20150.058%2047.5511%20150.058H5.48126C2.57701%20150.058%200.222656%20147.703%200.222656%20144.799V26.4928C0.222681%2023.1666%204.24461%2021.5013%206.59666%2023.8533L46.4357%2063.6913C48.7878%2066.0433%2052.8097%2064.378%2052.8097%2061.0517V4.71892C52.8099%201.39274%2056.8317%20-0.272656%2059.1837%202.07935L131.443%2074.339C133.795%2076.691%20137.817%2075.0256%20137.817%2071.6994V6.23077C137.817%203.32653%20140.172%200.972168%20143.076%200.972168L191.274%200.974222Z%22%20fill%3D%22%23DC2056%22%2F%3E%3C%2Fsvg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2040%2040%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22lg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23f0466f%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%239f1239%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2210%22%20fill%3D%22url(%23lg)%22%2F%3E%3Cg%20stroke%3D%22%23fff%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%3E%3Cline%20x1%3D%2212%22%20y1%3D%2210%22%20x2%3D%2212%22%20y2%3D%2230%22%2F%3E%3Cline%20x1%3D%2220%22%20y1%3D%227%22%20x2%3D%2220%22%20y2%3D%2226%22%2F%3E%3Cline%20x1%3D%2228%22%20y1%3D%2213%22%20x2%3D%2228%22%20y2%3D%2233%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23fff%22%3E%3Crect%20x%3D%229%22%20y%3D%2215%22%20width%3D%226%22%20height%3D%2210%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%2211%22%20width%3D%226%22%20height%3D%229%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2218%22%20width%3D%226%22%20height%3D%2211%22%20rx%3D%221.5%22%20fill-opacity%3D%22.55%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <meta name="description" content="An AI trading desk on HashKey Chain. Watch every decision, see why it was made, and suggest a trade.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,7 +12,7 @@
 <style>
   :root {
     color-scheme: dark;
-    /* Crypto Onyx: onyx panels, hairline borders, one accent (Manexus crimson), mono for every figure. */
+    /* Crypto Onyx: onyx panels, hairline borders, one crimson accent, mono for every figure. */
     --bg: #09090b; --panel: #111113; --panel2: #17171a; --line: #222226; --line2: #2f2f35;
     --text: #f4f4f5; --muted: #a1a1aa; --faint: #66666e;
     --accent: #dc2056; --accent-bg: #2a0c16;
@@ -37,11 +37,8 @@
   header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px); background: #09090bd9; border-bottom: 1px solid var(--line); }
   .bar { max-width: 1400px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 20px; }
   .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .logo { width: 38px; height: 34px; flex: none; display: grid; place-items: center; }
-  .logo .mx-mark { width: 38px; height: auto; display: block; }
-  .by { color: var(--muted); font-weight: 500; font-size: 13px; }
-  .builtby { display: inline-flex; align-items: center; gap: 8px; }
-  .builtby .mx-word { height: 16px; width: auto; display: block; }
+  .logo { width: 36px; height: 36px; flex: none; display: grid; place-items: center; }
+  .logo .mx-mark { width: 36px; height: 36px; display: block; filter: drop-shadow(0 4px 14px #dc205655); }
   h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
   .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
   .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line2); color: var(--muted); font-size: 12px; white-space: nowrap; background: var(--panel); }
@@ -250,6 +247,76 @@
   details.round[open] .runwhy { display: none; }
   .idle { color: var(--amber); font-size: 12px; margin-top: 2px; }
 
+  /* ---- depth: a faint ledger grid and one crimson glow behind the header ---- */
+  body { background-image: radial-gradient(700px 260px at 0% -40px, #dc205622, transparent 70%), linear-gradient(#ffffff05 1px, transparent 1px), linear-gradient(90deg, #ffffff05 1px, transparent 1px); background-size: auto, 32px 32px, 32px 32px; background-attachment: fixed; }
+  .card { transition: border-color .2s, transform .2s; }
+  .card:hover { border-color: var(--line2); }
+
+  /* ---- KPI row: five cards ---- */
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; scroll-margin-top: calc(var(--hh, 60px) + 56px); }
+  .kpi-eq { border-top: 2px solid var(--accent); }
+  .kpi-fee .val { color: var(--muted); }
+  .kpi-fee .val small { color: var(--faint); }
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi-eq { grid-column: 1 / -1; } }
+  @media (min-width: 1280px) { .kpis { scroll-margin-top: calc(var(--hh, 60px) + 16px); } }
+
+  /* ---- live ticker under the header ---- */
+  .ticker { border-top: 1px solid var(--line); overflow: hidden; white-space: nowrap; font: 12px var(--mono); color: var(--muted); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+  .ticker-in { display: inline-flex; gap: 36px; padding: 6px 0; animation: tick 40s linear infinite; }
+  .ticker:hover .ticker-in { animation-play-state: paused; }
+  .ticker b { color: var(--text); font-weight: 500; margin-right: 8px; }
+  .ticker .tk { display: inline-flex; gap: 8px; align-items: baseline; }
+  @keyframes tick { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+  /* ---- the desk floor: four little robots ---- */
+  .seats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .bot { position: relative; display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; padding: 50px 12px 12px; border: 1px solid var(--line); border-radius: 8px; background: radial-gradient(120px 90px at 50px 100%, color-mix(in srgb, var(--c) 14%, transparent), transparent 70%), var(--bg); min-height: 186px; }
+  .bot .av { position: relative; width: 96px; height: 120px; }
+  .bot .av svg { width: 96px; height: 120px; display: block; overflow: visible; transform-origin: 50% 100%; }
+  .bot.thinking { border-color: color-mix(in srgb, var(--c) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 20%, transparent), 0 8px 30px -12px var(--c); }
+  .bot.thinking .av svg { animation: bob 1.2s ease-in-out infinite; }
+  .bot .name { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .bot .state { font: 11px var(--mono); color: var(--faint); margin-top: 1px; }
+  .bot.thinking .state { color: var(--c); }
+  .bubble { position: relative; margin-top: 8px; padding: 7px 9px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; color: #d4d4d8; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .bubble::before { content: ""; position: absolute; left: -6px; top: 10px; width: 10px; height: 10px; background: var(--panel2); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+  .bubble:empty { display: none; }
+  .bubble .ago { color: var(--faint); font: 10.5px var(--mono); margin-left: 4px; }
+  /* thought cloud */
+  .cloud { position: absolute; left: 22px; top: -44px; width: 62px; height: 34px; opacity: 0; transform: translateY(6px) scale(.9); transition: opacity .25s, transform .25s; pointer-events: none; }
+  .bot.thinking .cloud { opacity: 1; transform: none; }
+  .cloud .puff { position: absolute; inset: 0; background: #e4e4e7; border-radius: 20px; }
+  .cloud .puff::before, .cloud .puff::after { content: ""; position: absolute; background: #e4e4e7; border-radius: 50%; }
+  .cloud .puff::before { width: 26px; height: 26px; left: 8px; top: -10px; }
+  .cloud .puff::after { width: 20px; height: 20px; right: 10px; top: -7px; }
+  .cloud .tail1, .cloud .tail2 { position: absolute; background: #e4e4e7; border-radius: 50%; }
+  .cloud .tail1 { width: 9px; height: 9px; left: 16px; bottom: -10px; }
+  .cloud .tail2 { width: 5px; height: 5px; left: 11px; bottom: -17px; }
+  .cloud .dots { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .cloud .dots i { width: 6px; height: 6px; border-radius: 50%; background: #3f3f46; animation: think 1.2s infinite ease-in-out; }
+  .cloud .dots i:nth-child(2) { animation-delay: .15s; } .cloud .dots i:nth-child(3) { animation-delay: .3s; }
+  /* sleeping */
+  .zzz { position: absolute; left: 74px; top: 0; font: 700 16px var(--mono); color: #a1a1aa; opacity: 0; pointer-events: none; }
+  .bot.sleeping .zzz { opacity: 1; }
+  .zzz span { position: absolute; animation: z 3s infinite ease-in; opacity: 0; }
+  .zzz span:nth-child(2) { animation-delay: 1s; font-size: 13px; } .zzz span:nth-child(3) { animation-delay: 2s; font-size: 11px; }
+  .bot .eye-open { transform-origin: center; transform-box: fill-box; animation: blink 5s infinite; }
+  .bot.sleeping .eye-open, .bot:not(.sleeping) .eye-shut { display: none; }
+  .bot.sleeping .av svg { animation: breathe 3.5s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+  @keyframes think { 0%,80%,100% { transform: translateY(0); opacity: .4; } 40% { transform: translateY(-4px); opacity: 1; } }
+  @keyframes blink { 0%,94%,100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+  @keyframes z { 0% { transform: translate(0,0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(14px,-26px); opacity: 0; } }
+  @media (max-width: 1100px) { .seats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .seats { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) {
+    .ticker-in, .bot .av svg, .cloud .dots i, .zzz span, .bot .eye-open { animation: none !important; }
+    .zzz span { opacity: 1; }
+    .zzz span:nth-child(2) { transform: translate(7px,-10px); } .zzz span:nth-child(3) { transform: translate(14px,-20px); }
+  }
+  .older { display: block; width: 100%; margin-top: 10px; }
+
   footer { max-width: 1400px; margin: 0 auto; padding: 4px 20px 32px; color: var(--faint); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
   footer .link { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; text-decoration: underline; }
 
@@ -266,9 +333,9 @@
 <header>
   <div class="bar">
     <div class="brand">
-      <div class="logo" title="Manexus"><svg class="mx-mark" viewBox="0 0 342 152" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M191.274 0.974222C194.063 0.974725 196.737 2.08241 198.709 4.05441L338.382 143.689C340.734 146.041 339.069 150.063 335.742 150.063H274.752C271.963 150.063 269.288 148.955 267.315 146.982C253.825 133.492 267.31 146.977 267.315 146.982L196.777 76.4455C194.425 74.0935 190.404 75.7589 190.403 79.0851V109.184C190.403 145.527 146.464 163.728 120.766 138.03L59.1837 76.4475C56.8317 74.0955 52.8099 75.7609 52.8097 79.0871V144.799C52.8097 147.703 50.4554 150.058 47.5511 150.058H5.48126C2.57701 150.058 0.222656 147.703 0.222656 144.799V26.4928C0.222681 23.1666 4.24461 21.5013 6.59666 23.8533L46.4357 63.6913C48.7878 66.0433 52.8097 64.378 52.8097 61.0517V4.71892C52.8099 1.39274 56.8317 -0.272656 59.1837 2.07935L131.443 74.339C133.795 76.691 137.817 75.0256 137.817 71.6994V6.23077C137.817 3.32653 140.172 0.972168 143.076 0.972168L191.274 0.974222Z" fill="#DC2056"/></svg></div>
+      <div class="logo"><svg class="mx-mark" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0466f"/><stop offset="1" stop-color="#9f1239"/></linearGradient></defs><rect width="40" height="40" rx="10" fill="url(#lg)"/><g stroke="#fff" stroke-width="1.6" stroke-linecap="round"><line x1="12" y1="10" x2="12" y2="30"/><line x1="20" y1="7" x2="20" y2="26"/><line x1="28" y1="13" x2="28" y2="33"/></g><g fill="#fff"><rect x="9" y="15" width="6" height="10" rx="1.5"/><rect x="17" y="11" width="6" height="9" rx="1.5"/><rect x="25" y="18" width="6" height="11" rx="1.5" fill-opacity=".55"/></g></svg></div>
       <div style="min-width:0">
-        <h1><span id="team">HSK Trading Desk</span> <span class="by">by Manexus</span></h1>
+        <h1><span id="team">HSK Trading Desk</span></h1>
         <div class="pills">
           <span id="status" class="pill"><span class="dot"></span><span id="statusText">Connecting</span></span>
           <span id="mode" class="pill"></span>
@@ -283,7 +350,7 @@
       <button class="btn kill" id="kill" type="button" style="display:none" data-tip="Stops every order, including stop-loss exits. Stays on after a restart. Send 'unkill' in chat to turn it off.">Kill switch</button>
     </div>
   </div>
-
+  <div class="ticker" aria-hidden="true"><div class="ticker-in" id="ticker"></div></div>
 </header>
 <nav class="nav" id="nav" aria-label="Sections">
     <div class="nav-in">
@@ -311,33 +378,45 @@
     </div>
   </section>
 
+  <section class="card s12 floor" id="floor" aria-label="The desk, live">
+    <div class="ch"><h2>The desk, live <button class="i" type="button" data-tip="The four seats of the desk. A thought cloud means that seat is working right now. Zzz means it is waiting for the next round. The bubble is the last thing it said.">i</button></h2><span class="note" id="floorNote"></span></div>
+    <div class="seats" id="seats"></div>
+  </section>
+
   <section class="card s12 now" id="now" aria-live="polite">
     <div class="now-main"><span class="out hold" id="nowOut">Waiting</span><div class="now-why"><b id="nowWhat">Waiting for the first round</b><span id="nowWhy"></span></div></div>
     <div class="tally" id="tally" data-tip="Outcomes of the rounds shown in Desk rounds below."></div>
     <div class="progress" data-tip="Time until the next decision round."><i id="nowBar"></i></div>
   </section>
 
-  <section class="card s3 kpi" id="overview">
+  <div class="kpis s12" id="overview">
+  <section class="card kpi kpi-eq">
     <div class="label">Equity <button class="i" type="button" data-tip="Cash plus the current value of every open position.">i</button></div>
     <div class="val" id="equity">-</div>
     <div class="foot" id="equityFoot">-</div>
   </section>
-  <section class="card s3 kpi">
-    <div class="label">Today <button class="i" type="button" id="dayTip" data-tip="Profit or loss since the start of the trading day. If the loss reaches the daily loss stop, the desk pauses until the next day.">i</button></div>
+  <section class="card kpi">
+    <div class="label">Today, trading <button class="i" type="button" id="dayTip" data-tip="Profit or loss from today's trading decisions, before pool fees (fees have their own box). If this loss reaches the daily loss stop, the desk pauses until the next UTC day.">i</button></div>
     <div class="val" id="day">-</div>
     <div class="foot" id="dayFoot">-</div>
-    <div class="meter" data-tip="How much of today's loss allowance is used."><i id="dayMeter" style="width:0"></i></div>
+    <div class="meter" data-tip="How much of today's loss allowance is used (before fees)."><i id="dayMeter" style="width:0"></i></div>
   </section>
-  <section class="card s3 kpi">
-    <div class="label">Total profit / loss <button class="i" type="button" data-tip="Realized: profit or loss locked in by closed trades.&#10;Unrealized: what open positions would make or lose if sold at the current pool price.">i</button></div>
+  <section class="card kpi">
+    <div class="label">Trading P&amp;L <button class="i" type="button" data-tip="What the trading decisions made since the start, before pool fees.&#10;Net after fees is the same number minus every fee paid; it matches the wallet.">i</button></div>
     <div class="val" id="total">-</div>
     <div class="foot" id="totalFoot">-</div>
   </section>
-  <section class="card s3 kpi">
+  <section class="card kpi kpi-fee">
+    <div class="label">Fees paid <button class="i" type="button" data-tip="HSKSwap charges 0.3% on every swap. This is a cost of trading, not a trading loss, so it is kept out of the trading P&amp;L and the daily loss stop.">i</button></div>
+    <div class="val" id="fees">-</div>
+    <div class="foot" id="feesFoot">-</div>
+  </section>
+  <section class="card kpi">
     <div class="label">Trades <button class="i" type="button" data-tip="Number of swaps the desk has completed. Every decision, including holds and blocked trades, is also written to a tamper-evident journal: each entry contains the hash of the one before it, so changing any past entry breaks the chain.">i</button></div>
     <div class="val" id="ntrades">-</div>
     <div class="foot" id="tradesFoot">-</div>
   </section>
+  </div>
 
   <section class="card s8 eqcard" id="chart">
     <div class="ch"><h2>Equity over time <button class="i" type="button" data-tip="Total value of the desk, sampled every few seconds. The dashed line is the starting value: above it is profit, below it is loss. Hover the chart to read any point.">i</button></h2><span class="note" id="eqNote"></span></div>
@@ -363,6 +442,7 @@
   <section class="card s7" id="rounds-sec">
     <div class="ch"><h2>Desk rounds <button class="i" type="button" data-tip="Each card is one decision round, newest first. It shows what each seat said and how the round ended: a trade, a hold, a veto, or a block by a risk rule.">i</button></h2><span class="note" id="roundNote"></span></div>
     <div class="rounds" id="rounds"></div>
+    <button class="btn older" id="older" type="button" style="display:none">Load older rounds</button>
   </section>
 
   <section class="card s5" id="chat">
@@ -384,17 +464,6 @@
 </main>
 
 <footer>
-  <span class="builtby">Built by <a href="https://manexus.xyz" target="_blank" rel="noopener" aria-label="Manexus"><svg class="mx-word" viewBox="0 0 958 152" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Manexus">
-<path d="M378.101 148.608V46.5515H396.275L426.473 114.636H428.71L458.767 46.5515H477.082V148.608H463.381V61.5105L464.36 61.7901L435.42 127.498H418.644L389.564 61.7901L390.683 61.5105V148.608H378.101Z" fill="white"/>
-<path d="M543.617 148.608V126.24H541.38V100.376C541.38 95.2498 540.029 91.3819 537.326 88.7722C534.716 86.1626 530.849 84.8577 525.722 84.8577C522.833 84.8577 519.851 84.9043 516.775 84.9975C513.699 85.0907 510.763 85.184 507.967 85.2772C505.171 85.3704 502.748 85.5102 500.698 85.6966V73.953C502.748 73.7666 504.892 73.6268 507.129 73.5336C509.459 73.3472 511.835 73.254 514.259 73.254C516.682 73.1608 519.012 73.1142 521.249 73.1142C528.891 73.1142 535.136 74.0462 539.982 75.9103C544.829 77.6811 548.417 80.617 550.747 84.7179C553.077 88.8188 554.242 94.3644 554.242 101.355V148.608H543.617ZM519.152 150.566C513.559 150.566 508.713 149.633 504.612 147.769C500.604 145.812 497.482 143.016 495.245 139.381C493.102 135.746 492.03 131.366 492.03 126.24C492.03 120.927 493.195 116.5 495.525 112.958C497.948 109.417 501.443 106.76 506.01 104.989C510.577 103.125 516.076 102.193 522.507 102.193H542.778V112.259H521.948C516.542 112.259 512.394 113.564 509.505 116.174C506.616 118.783 505.171 122.139 505.171 126.24C505.171 130.341 506.616 133.649 509.505 136.166C512.394 138.682 516.542 139.94 521.948 139.94C525.117 139.94 528.146 139.381 531.035 138.263C533.924 137.051 536.301 135.094 538.165 132.391C540.122 129.595 541.194 125.774 541.38 120.927L545.015 126.24C544.549 131.552 543.244 136.026 541.101 139.661C539.05 143.203 536.161 145.905 532.433 147.769C528.798 149.633 524.371 150.566 519.152 150.566Z" fill="white"/>
-<path d="M572.584 148.608V73.953H583.209V105.968H581.531C581.531 98.6051 582.51 92.4071 584.467 87.3742C586.518 82.2481 589.593 78.3802 593.694 75.7705C597.795 73.0676 602.968 71.7162 609.213 71.7162H609.772C619.185 71.7162 626.129 74.6521 630.603 80.5238C635.169 86.3956 637.453 94.877 637.453 105.968V148.608H624.032V103.172C624.032 97.3935 622.401 92.78 619.139 89.3315C615.877 85.7898 611.403 84.0189 605.717 84.0189C599.846 84.0189 595.092 85.8364 591.457 89.4713C587.823 93.1062 586.005 97.9527 586.005 104.011V148.608H572.584Z" fill="white"/>
-<path d="M687.454 151.125C680.929 151.125 675.291 150.006 670.537 147.769C665.784 145.533 661.916 142.597 658.934 138.962C655.951 135.234 653.714 131.086 652.223 126.519C650.825 121.952 650.126 117.292 650.126 112.539V110.022C650.126 105.176 650.825 100.469 652.223 95.9022C653.714 91.3353 655.951 87.2344 658.934 83.5995C661.916 79.8714 665.691 76.9355 670.258 74.7919C674.918 72.555 680.37 71.4366 686.615 71.4366C694.723 71.4366 701.387 73.2074 706.607 76.7491C711.919 80.1976 715.834 84.6713 718.35 90.1703C720.96 95.6692 722.265 101.541 722.265 107.786V113.797H655.998V103.731H712.478L709.403 109.184C709.403 103.871 708.564 99.3041 706.886 95.4828C705.209 91.5683 702.692 88.5392 699.337 86.3956C695.982 84.2519 691.741 83.1801 686.615 83.1801C681.302 83.1801 676.875 84.3917 673.333 86.815C669.885 89.2383 667.275 92.5469 665.504 96.7411C663.827 100.935 662.988 105.782 662.988 111.281C662.988 116.593 663.827 121.393 665.504 125.68C667.275 129.875 669.978 133.23 673.613 135.746C677.248 138.17 681.861 139.381 687.454 139.381C693.325 139.381 698.079 138.076 701.713 135.467C705.442 132.857 707.678 129.828 708.424 126.379H721.006C719.981 131.506 717.931 135.933 714.855 139.661C711.779 143.389 707.911 146.232 703.251 148.189C698.591 150.146 693.325 151.125 687.454 151.125Z" fill="white"/>
-<path d="M725.809 148.608L752.511 109.323L752.092 112.119L727.067 73.953H741.886L759.921 102.054H761.878L778.934 73.953H792.775L769.148 111.141L769.567 108.624L797.528 148.608H782.709L761.738 118.271H759.781L739.649 148.608H725.809Z" fill="white"/>
-<path d="M830.921 150.845C822.066 150.845 815.263 147.956 810.509 142.177C805.756 136.399 803.379 128.057 803.379 117.152V73.8132H816.8V119.809C816.8 125.68 818.385 130.294 821.554 133.649C824.723 136.911 829.01 138.542 834.416 138.542C840.008 138.542 844.575 136.772 848.116 133.23C851.658 129.595 853.429 124.655 853.429 118.411V73.8132H866.85V148.608H856.225V116.593H857.903C857.903 123.956 856.924 130.201 854.967 135.327C853.01 140.36 850.074 144.228 846.159 146.931C842.338 149.54 837.445 150.845 831.48 150.845H830.921Z" fill="white"/>
-<path d="M911.018 150.845C901.232 150.845 893.636 148.748 888.23 144.554C882.918 140.36 880.168 134.628 879.982 127.358H892.564C892.751 130.247 894.195 132.997 896.898 135.607C899.694 138.123 904.401 139.381 911.018 139.381C916.983 139.381 921.55 138.216 924.719 135.886C927.888 133.463 929.472 130.527 929.472 127.078C929.472 124.003 928.307 121.626 925.977 119.948C923.647 118.178 919.873 117.013 914.653 116.453L906.545 115.615C899.461 114.869 893.683 112.772 889.209 109.323C884.735 105.782 882.498 100.842 882.498 94.5042C882.498 89.7509 883.71 85.6966 886.133 82.3413C888.556 78.8928 891.912 76.2831 896.199 74.5123C900.486 72.6482 905.426 71.7162 911.018 71.7162C919.407 71.7162 926.21 73.5802 931.43 77.3083C936.649 81.0364 939.352 86.582 939.538 93.945H926.956C926.863 90.9625 925.465 88.446 922.762 86.3956C920.152 84.2519 916.238 83.1801 911.018 83.1801C905.799 83.1801 901.838 84.2519 899.135 86.3956C896.432 88.5392 895.081 91.2421 895.081 94.5042C895.081 97.3003 896.013 99.5371 897.877 101.215C899.834 102.892 903.003 103.964 907.383 104.43L915.492 105.269C923.507 106.108 929.938 108.345 934.785 111.98C939.631 115.521 942.055 120.554 942.055 127.078C942.055 131.739 940.703 135.886 938 139.521C935.391 143.063 931.756 145.859 927.096 147.909C922.436 149.866 917.076 150.845 911.018 150.845Z" fill="white"/>
-<path d="M947.306 74.0444C945.625 74.0444 944.137 73.7564 942.84 73.1802C941.568 72.58 940.5 71.7998 939.636 70.8396C938.771 69.8553 938.123 68.775 937.691 67.5987C937.259 66.4224 937.043 65.2461 937.043 64.0698V63.4937C937.043 62.2693 937.259 61.081 937.691 59.9287C938.147 58.7524 938.807 57.6841 939.672 56.7239C940.56 55.7636 941.64 55.0074 942.913 54.4553C944.185 53.8791 945.649 53.5911 947.306 53.5911C948.962 53.5911 950.426 53.8791 951.699 54.4553C952.971 55.0074 954.039 55.7636 954.904 56.7239C955.792 57.6841 956.452 58.7524 956.884 59.9287C957.34 61.081 957.568 62.2693 957.568 63.4937V64.0698C957.568 65.2461 957.352 66.4224 956.92 67.5987C956.488 68.775 955.84 69.8553 954.976 70.8396C954.111 71.7998 953.031 72.58 951.735 73.1802C950.462 73.7564 948.986 74.0444 947.306 74.0444ZM947.306 72.1719C948.962 72.1719 950.402 71.7998 951.627 71.0556C952.875 70.2874 953.835 69.2792 954.508 68.0309C955.204 66.7585 955.552 65.3542 955.552 63.8177C955.552 62.2333 955.204 60.817 954.508 59.5686C953.835 58.2963 952.875 57.3 951.627 56.5798C950.402 55.8357 948.962 55.4636 947.306 55.4636C945.649 55.4636 944.197 55.8357 942.949 56.5798C941.724 57.3 940.764 58.2963 940.068 59.5686C939.396 60.817 939.059 62.2333 939.059 63.8177C939.059 65.3542 939.396 66.7585 940.068 68.0309C940.764 69.2792 941.724 70.2874 942.949 71.0556C944.197 71.7998 945.649 72.1719 947.306 72.1719ZM943.417 69.1471V58.0922H945.433V69.1471H943.417ZM950.042 69.1471L946.585 64.934H948.854L952.419 69.1471H950.042ZM944.389 65.5102V63.7097H947.414C948.134 63.7097 948.674 63.5537 949.034 63.2416C949.418 62.9295 949.61 62.4494 949.61 61.8012C949.61 61.129 949.418 60.6489 949.034 60.3608C948.674 60.0488 948.134 59.8927 947.414 59.8927H944.389V58.0922H947.126C948.494 58.0922 949.586 58.4163 950.402 59.0645C951.243 59.7127 951.663 60.6249 951.663 61.8012C951.663 62.9535 951.243 63.8658 950.402 64.5379C949.586 65.1861 948.494 65.5102 947.126 65.5102H944.389Z" fill="white"/>
-<path d="M191.274 0.974222C194.063 0.974725 196.737 2.08241 198.709 4.05441L338.382 143.689C340.734 146.041 339.069 150.063 335.742 150.063H274.752C271.963 150.063 269.288 148.955 267.315 146.982C253.825 133.492 267.31 146.977 267.315 146.982L196.777 76.4455C194.425 74.0935 190.404 75.7589 190.403 79.0851V109.184C190.403 145.527 146.464 163.728 120.766 138.03L59.1837 76.4475C56.8317 74.0955 52.8099 75.7609 52.8097 79.0871V144.799C52.8097 147.703 50.4554 150.058 47.5511 150.058H5.48126C2.57701 150.058 0.222656 147.703 0.222656 144.799V26.4928C0.222681 23.1666 4.24461 21.5013 6.59666 23.8533L46.4357 63.6913C48.7878 66.0433 52.8097 64.378 52.8097 61.0517V4.71892C52.8099 1.39274 56.8317 -0.272656 59.1837 2.07935L131.443 74.339C133.795 76.691 137.817 75.0256 137.817 71.6994V6.23077C137.817 3.32653 140.172 0.972168 143.076 0.972168L191.274 0.974222Z" fill="#DC2056"/>
-</svg></a></span>
   <span>Pool prices from HSKSwap. Reference prices from Gate.io.</span>
   <span id="journalFoot"></span>
   <button class="link" id="ownerBtn" type="button" style="display:none">Owner sign in</button>
@@ -537,14 +606,20 @@ function render(s) {
   // KPIs
   $("equity").innerHTML = `${fmt(p.equity)}<small>${esc(cur)}</small>`;
   $("equityFoot").textContent = `Cash ${fmt(p.cash)} · started at ${fmt(p.startEquity)}`;
-  $("day").innerHTML = `<span class="${cls(p.dayPnl)}">${signed(p.dayPnl)}</span><small>${esc(cur)}</small>`;
-  const lossUsed = p.dayPnl < 0 && st.dailyLossLimitQuote > 0 ? Math.min(100, (-p.dayPnl / st.dailyLossLimitQuote) * 100) : 0;
-  $("dayFoot").textContent = `Pauses at −${fmt(st.dailyLossLimitQuote)} ${cur} loss` + (lossUsed ? ` (${lossUsed.toFixed(0)}% used)` : "");
+  // Trading results are before pool fees; fees have their own box. Net after fees still matches the wallet.
+  const tDay = p.tradingDayPnl ?? p.dayPnl, tTot = p.tradingPnl ?? p.totalPnl;
+  $("day").innerHTML = `<span class="${cls(tDay)}">${signed(tDay)}</span><small>${esc(cur)}</small>`;
+  const lossUsed = tDay < 0 && st.dailyLossLimitQuote > 0 ? Math.min(100, (-tDay / st.dailyLossLimitQuote) * 100) : 0;
+  $("dayFoot").textContent = `Before fees · pauses at −${fmt(st.dailyLossLimitQuote)} ${cur}` + (lossUsed ? ` (${lossUsed.toFixed(0)}% used)` : "");
   $("dayMeter").style.width = lossUsed + "%";
   $("dayMeter").style.background = lossUsed > 70 ? "var(--red)" : lossUsed > 40 ? "var(--amber)" : "var(--green)";
-  const totalPct = p.startEquity ? (p.totalPnl / p.startEquity) * 100 : 0;
-  $("total").innerHTML = `<span class="${cls(p.totalPnl)}">${signed(p.totalPnl)}</span><small>${pct(totalPct)}</small>`;
-  $("totalFoot").innerHTML = `Realized <span class="${cls(p.realized)}">${signed(p.realized)}</span> · unrealized <span class="${cls(p.unrealized)}">${signed(p.unrealized)}</span>`;
+  const totalPct = p.startEquity ? (tTot / p.startEquity) * 100 : 0;
+  $("total").innerHTML = `<span class="${cls(tTot)}">${signed(tTot)}</span><small>${pct(totalPct)}</small>`;
+  $("totalFoot").innerHTML = `Before fees · net after fees <span class="mono">${signed(p.totalPnl)}</span>`;
+  const swaps = s.fills.length;
+  $("fees").innerHTML = `${fmt(p.feesTotal ?? 0)}<small>${esc(cur)}</small>`;
+  $("feesFoot").textContent = `Today ${fmt(p.feesDay ?? 0)} · ${swaps} swap${swaps === 1 ? "" : "s"} × 0.3% pool fee`;
+  renderTicker(s);
   $("ntrades").textContent = s.fills.length;
   $("navTrades").textContent = s.fills.length || "";
   const last = s.fills[0];
@@ -591,6 +666,130 @@ function render(s) {
   drawEquity(s.equityHistory, p.startEquity, cur);
   tickNext();
 }
+
+/* ---------- the desk floor: four chibi animals ---------- */
+const EYES = (x1, x2) => `<g class="eye-open"><circle cx="${x1}" cy="40" r="4.8" fill="#18181b"/><circle cx="${x1 + 1.7}" cy="38.2" r="1.7" fill="#fff"/><circle cx="${x1 - 1.4}" cy="41.6" r=".8" fill="#fff"/></g><g class="eye-open"><circle cx="${x2}" cy="40" r="4.8" fill="#18181b"/><circle cx="${x2 + 1.7}" cy="38.2" r="1.7" fill="#fff"/><circle cx="${x2 - 1.4}" cy="41.6" r=".8" fill="#fff"/></g><g class="eye-shut" fill="none" stroke="#18181b" stroke-width="2" stroke-linecap="round"><path d="M${x1 - 4.5} 40.5 q4.5 4 9 0"/><path d="M${x2 - 4.5} 40.5 q4.5 4 9 0"/></g>`;
+const CHEEKS = `<circle cx="26.5" cy="47.5" r="3.2" fill="#f472b6" opacity=".45"/><circle cx="53.5" cy="47.5" r="3.2" fill="#f472b6" opacity=".45"/>`;
+const SMILE = `<path d="M37.6 49.6 q2.4 2.2 4.8 0" fill="none" stroke="#18181b" stroke-width="1.4" stroke-linecap="round"/>`;
+const SHADOW = `<ellipse cx="40" cy="96.5" rx="17" ry="2.6" fill="#000" opacity=".45"/>`;
+const chibiBody = (coat, leg, shoe) => `<rect x="31" y="84" width="7.5" height="10" rx="3.7" fill="${leg}"/><rect x="41.5" y="84" width="7.5" height="10" rx="3.7" fill="${leg}"/><ellipse cx="34.5" cy="94.3" rx="5" ry="2.4" fill="${shoe}"/><ellipse cx="45.5" cy="94.3" rx="5" ry="2.4" fill="${shoe}"/><path d="M27 88 Q25 67 33 61 L47 61 Q55 67 53 88 Z" fill="${coat}"/><ellipse cx="26.5" cy="73" rx="4" ry="7.5" fill="${coat}" transform="rotate(14 26.5 73)"/><ellipse cx="53.5" cy="73" rx="4" ry="7.5" fill="${coat}" transform="rotate(-14 53.5 73)"/>`;
+const AVATARS = {
+  // Analyst: owl in a lab coat and round glasses, with a clipboard.
+  owl: `${SHADOW}${chibiBody("#f4f4f5", "#f0b429", "#d99c18")}
+    <path d="M36 61 L40 71 L44 61" fill="none" stroke="#d4d4d8" stroke-width="1.2"/><path d="M39 62 L41 62 L41.6 69 L40 71 L38.4 69 Z" fill="#9fb3d9"/>
+    <rect x="44.5" y="72" width="6" height="5" rx="1" fill="none" stroke="#d4d4d8"/><line x1="46" y1="70.5" x2="46" y2="74" stroke="#60a5fa" stroke-width="1.2"/>
+    <rect x="52" y="69" width="10" height="13" rx="1.6" fill="#a16207"/><rect x="53.4" y="71" width="7.2" height="9.4" fill="#fafafa"/><path d="M54.5 73.5h5M54.5 75.8h5M54.5 78h3.5" stroke="#a1a1aa" stroke-width=".8"/>
+    <path d="M21 24 L17 7 L31 17 Z" fill="#8a5f3f"/><path d="M59 24 L63 7 L49 17 Z" fill="#8a5f3f"/>
+    <circle cx="40" cy="38" r="23" fill="#a47551"/><ellipse cx="40" cy="42" rx="18.5" ry="15.5" fill="#ecd9bd"/>
+    ${EYES(32, 48)}${CHEEKS}
+    <circle cx="32" cy="40" r="7.2" fill="#ffffff14" stroke="#27272a" stroke-width="1.8"/><circle cx="48" cy="40" r="7.2" fill="#ffffff14" stroke="#27272a" stroke-width="1.8"/><path d="M39.2 39.5 Q40 38.6 40.8 39.5" fill="none" stroke="#27272a" stroke-width="1.8"/>
+    <path d="M38 46.5 L42 46.5 L40 50.5 Z" fill="#f0b429"/>`,
+  // Risk officer: cat in a uniform vest with a shield badge and a little cap.
+  cat: `${SHADOW}<path d="M53 86 Q66 84 63 70" fill="none" stroke="#9c9ca5" stroke-width="5" stroke-linecap="round"/>${chibiBody("#4c3d75", "#b4b4bc", "#2e2650")}
+    <path d="M36.5 66 L43.5 66 L43.5 71 Q40 76 36.5 71 Z" fill="#f0b429"/><path d="M40 67.5 L40 72.5" stroke="#a16207" stroke-width="1"/>
+    <path d="M19 27 L21 7 L35 18 Z" fill="#b4b4bc"/><path d="M61 27 L59 7 L45 18 Z" fill="#b4b4bc"/><path d="M22.5 23 L23.5 12 L31 18 Z" fill="#f9a8d4"/><path d="M57.5 23 L56.5 12 L49 18 Z" fill="#f9a8d4"/>
+    <circle cx="40" cy="38" r="23" fill="#b4b4bc"/>
+    <path d="M27 21 Q40 11 53 21 L53 24.5 L27 24.5 Z" fill="#2e2650"/><rect x="25" y="23.5" width="30" height="3.2" rx="1.6" fill="#1e1838"/><path d="M38.2 15.5 L41.8 15.5 L41.8 18.5 Q40 20.5 38.2 18.5 Z" fill="#f0b429"/>
+    <ellipse cx="40" cy="48" rx="7.5" ry="5.2" fill="#f4f4f5"/>${EYES(31.5, 48.5)}${CHEEKS}
+    <path d="M38.4 45.3 L41.6 45.3 L40 47.1 Z" fill="#f472b6"/>${SMILE}
+    <path d="M30 47 L19 45.5 M30 49 L19.5 50 M50 47 L61 45.5 M50 49 L60.5 50" stroke="#71717a" stroke-width=".8"/>`,
+  // Risk engine: beaver engineer in a hard hat and overalls, with a wrench.
+  beaver: `${SHADOW}<ellipse cx="58" cy="86" rx="10" ry="4.2" fill="#6b4423" transform="rotate(-22 58 86)"/><path d="M52 82 l10 -3 M53 85 l10 -3" stroke="#57361a" stroke-width=".8"/>${chibiBody("#3b5b8c", "#9a6a3c", "#3f2a1a")}
+    <path d="M33 61 L33 70 L47 70 L47 61" fill="#4a6ea6"/><circle cx="34.5" cy="64" r="1.3" fill="#f0b429"/><circle cx="45.5" cy="64" r="1.3" fill="#f0b429"/>
+    <path d="M56 70 l5 -6 m-2.5 -1 l4 1.5 l-1.5 4" fill="none" stroke="#a1a1aa" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="19.5" cy="28" r="5.5" fill="#7d5330"/><circle cx="60.5" cy="28" r="5.5" fill="#7d5330"/>
+    <circle cx="40" cy="38" r="23" fill="#9a6a3c"/>
+    <path d="M18 31 Q18 9.5 40 9.5 Q62 9.5 62 31 Z" fill="#f0b429"/><rect x="14" y="28.5" width="52" height="4.5" rx="2.2" fill="#d99c18"/><rect x="37.5" y="9.5" width="5" height="19" rx="2" fill="#fcd34d"/>
+    ${EYES(31.5, 48.5)}${CHEEKS}
+    <ellipse cx="40" cy="48" rx="8.5" ry="6" fill="#c99a6b"/><ellipse cx="40" cy="45" rx="2.8" ry="1.9" fill="#3f2a1a"/>
+    <rect x="38.2" y="49" width="3.6" height="4" rx=".6" fill="#fafafa" stroke="#d4d4d8" stroke-width=".5"/><line x1="40" y1="49" x2="40" y2="53" stroke="#d4d4d8" stroke-width=".5"/>`,
+  // Executor: fox in a green hoodie with a lightning bolt and white sneakers.
+  fox: `${SHADOW}<path d="M52 85 Q72 82 67 63 Q62 73 52 76 Z" fill="#e8793a"/><path d="M67 63 Q66 70 61 73 Q65 68 64.5 64 Z" fill="#fafafa"/>${chibiBody("#1f8a4c", "#3f3f46", "#fafafa")}
+    <path d="M33 61 Q40 66 47 61" fill="none" stroke="#166c3b" stroke-width="2"/><path d="M41.5 64 L37.5 71 L40.3 71 L38.5 78 L44.5 69 L41.5 69 L43.5 64 Z" fill="#f0b429"/>
+    <path d="M18.5 28 L17 6 L33.5 18 Z" fill="#e8793a"/><path d="M61.5 28 L63 6 L46.5 18 Z" fill="#e8793a"/><path d="M17 6 L20.5 13.5 L24 11 Z" fill="#3f3f46"/><path d="M63 6 L59.5 13.5 L56 11 Z" fill="#3f3f46"/>
+    <circle cx="40" cy="38" r="23" fill="#e8793a"/>
+    <path d="M18 42 Q40 66 62 42 Q52 51 40 51 Q28 51 18 42 Z" fill="#fafafa"/>
+    ${EYES(31.5, 48.5)}${CHEEKS}<ellipse cx="40" cy="47.3" rx="2.4" ry="1.7" fill="#18181b"/>${SMILE}`,
+};
+const FLOOR = [
+  { id: "analyst", animal: "owl", name: "Analyst", who: "Professor Owl", color: "#9fb3d9", tip: "Reads every pool against Gate.io and proposes buy, sell or hold." },
+  { id: "officer", animal: "cat", name: "Risk officer", who: "Officer Whiskers", color: "#b9a7e6", tip: "Checks the analyst's claimed edge against the desk's own numbers. Can approve, shrink or veto." },
+  { id: "engine", animal: "beaver", name: "Risk engine", who: "Chief Beaver", color: "#f0b429", tip: "Hard limits in code: size, position, daily loss, slippage, pool depth. Nothing overrides them." },
+  { id: "executor", animal: "fox", name: "Executor", who: "Swift Fox", color: "#22c55e", tip: "Gets a fresh quote from HSKSwap, sets a minimum output and sends the swap." },
+];
+const SEAT_IDLE_SLEEP_MS = 45_000;
+function seatLine(id) {
+  const cur = state?.portfolio.quoteSymbol || "";
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (id === "analyst" && e.type === "proposal" && e.proposal.source !== "chat" && e.proposal.source !== "visitor") {
+      const p = e.proposal;
+      return { ts: e.ts, text: p.action === "hold" ? `Hold. ${p.reason}` : `${p.action === "buy" ? "Buy" : "Sell"} ${p.marketId} for ${fmt(p.sizeQuote)} ${cur}. ${p.reason}` };
+    }
+    if (id === "officer" && e.type === "review") return { ts: e.ts, text: `${e.review.verdict === "approve" ? "Approved" : e.review.verdict === "shrink" ? "Shrink it" : "Veto"}. ${e.review.reason}` };
+    if (id === "engine" && (e.type === "blocked" || e.type === "order")) return { ts: e.ts, text: e.type === "blocked" ? `Blocked by the ${RULE_NAMES[e.check.rule] || e.check.rule} rule. ${e.check.reason}` : "Every hard limit passed. Over to the executor." };
+    if (id === "executor" && (e.type === "fill" || e.type === "order" || e.type === "error")) return { ts: e.ts, text: e.type === "fill" ? `Done: ${e.fill.side === "buy" ? "bought" : "sold"} ${sig(e.fill.baseQty)} ${e.fill.marketId} at ${sig(e.fill.price, 6)}.` : e.type === "order" ? `Sending the ${e.order.side} swap…` : `Hit a snag: ${e.message}` };
+  }
+  return null;
+}
+function renderFloor() {
+  const seats = state?.seats || {};
+  $("seats").innerHTML = FLOOR.map((f) => {
+    const st = seats[f.id] || { state: "idle", since: 0 };
+    const line = seatLine(f.id);
+    const lastActive = Math.max(st.since || 0, line?.ts || 0);
+    const mode = st.state === "thinking" ? "thinking" : Date.now() - lastActive > SEAT_IDLE_SLEEP_MS ? "sleeping" : "awake";
+    const label = mode === "thinking" ? "thinking…" : mode === "sleeping" ? "napping until needed" : "just spoke";
+    return `<div class="bot ${mode}" style="--c:${f.color}">
+      <div class="av"><div class="cloud"><div class="puff"></div><div class="tail1"></div><div class="tail2"></div><div class="dots"><i></i><i></i><i></i></div></div>
+        <div class="zzz"><span>z</span><span>z</span><span>z</span></div>
+        <svg viewBox="0 0 80 100" role="img" aria-label="${esc(f.who)}, the ${esc(f.name)}">${AVATARS[f.animal]}</svg></div>
+      <div><div class="name" style="color:${f.color}">${esc(f.name)} ${tip(f.tip)}</div><div class="state">${esc(f.who)} · ${label}</div>
+        <div class="bubble">${line ? `${esc(line.text)}<span class="ago">${ago(line.ts)}</span>` : ""}</div></div>
+    </div>`;
+  }).join("");
+  const busy = FLOOR.filter((f) => seats[f.id]?.state === "thinking").map((f) => f.name);
+  $("floorNote").textContent = busy.length ? `${busy.join(" and ")} working` : "between rounds";
+}
+setInterval(() => { if (state) renderFloor(); }, 5000);
+
+/* ---------- live ticker ---------- */
+let tickerHtml = "";
+function renderTicker(s) {
+  const items = s.markets.map((m) => {
+    const g = m.signals || {};
+    const net = g.netEdgeBps;
+    return `<span class="tk"><b>${esc(m.id)}</b>${sig(m.price)} <span class="muted">gap ${ok(g.gapBps) ? Math.round(g.gapBps) : "-"} bps</span> <span class="${!ok(net) ? "muted" : net > 0 ? "pos" : "neg"}">edge ${ok(net) ? (net > 0 ? "+" : "") + Math.round(net) : "-"} bps</span></span>`;
+  }).join("");
+  const p = s.portfolio;
+  const html = items + `<span class="tk"><b>Equity</b>${fmt(p.equity)} ${esc(p.quoteSymbol)}</span><span class="tk"><b>Trades</b>${s.fills.length}</span>`;
+  if (html !== tickerHtml) { tickerHtml = html; $("ticker").innerHTML = html + html; }
+}
+
+/* ---------- event history: merge live, snapshot and older pages ---------- */
+const evKeys = new Set();
+let historyMore = true;
+function addEvents(list) {
+  let added = false;
+  for (const e of list || []) {
+    const k = `${e.round}|${e.type}|${e.ts}`;
+    if (evKeys.has(k)) continue;
+    evKeys.add(k); events.push(e); added = true;
+  }
+  if (added) events.sort((a, b) => a.ts - b.ts);
+}
+async function loadOlder() {
+  const before = events.reduce((m, e) => Math.min(m, e.round ?? Infinity), Infinity);
+  if (!isFinite(before)) return;
+  $("older").disabled = true; $("older").textContent = "Loading…";
+  try {
+    const r = await fetch(withToken(`/api/history?before=${before}&rounds=100`), { headers });
+    const j = await r.json();
+    addEvents(j.events); historyMore = !!j.more;
+    renderRounds();
+  } catch {} finally { $("older").disabled = false; $("older").textContent = "Load older rounds"; }
+}
+$("older").onclick = loadOlder;
 
 /* ---------- markets ---------- */
 function marketCard(m, series, st, cur) {
@@ -760,10 +959,13 @@ function outcome(list, cur) {
   return ["hold", "Note"];
 }
 function renderRounds() {
+  const minRound = events.reduce((m, e) => Math.min(m, e.round ?? Infinity), Infinity);
+  $("older").style.display = historyMore && isFinite(minRound) && minRound > 1 ? "" : "none";
+  if (state) renderFloor();
   const cur = state?.portfolio.quoteSymbol || "";
   const groups = new Map();
   for (const e of events) { const k = e.round ?? 0; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
-  const keys = [...groups.keys()].sort((a, b) => b - a).slice(0, 60);
+  const keys = [...groups.keys()].sort((a, b) => b - a);
   // Back-to-back holds say the same thing, so they fold into one card; anything else stays on its own.
   const blocks = [];
   for (const k of keys) {
@@ -878,9 +1080,10 @@ async function refresh() {
 }
 function connect() {
   const es = new EventSource(withToken("/api/events"));
-  es.addEventListener("state", (m) => { const d = JSON.parse(m.data); if (d) { events = d.events || []; render(d); renderRounds(); } else refresh(); });
+  es.addEventListener("state", (m) => { const d = JSON.parse(m.data); if (d) { addEvents(d.events); render(d); renderRounds(); } else refresh(); });
+  es.addEventListener("status", (m) => { const st = JSON.parse(m.data); if (state) { state.seats = { ...(state.seats || {}), [st.seat]: { state: st.state, since: st.ts } }; renderFloor(); } });
   es.addEventListener("tick", () => refresh());
-  es.addEventListener("desk", (m) => { events.push(JSON.parse(m.data)); if (events.length > 300) events = events.slice(-300); renderRounds(); refresh(); });
+  es.addEventListener("desk", (m) => { addEvents([JSON.parse(m.data)]); renderRounds(); refresh(); });
   es.onopen = () => { if (state) render(state); };
   es.onerror = () => { $("status").className = "pill warn"; $("statusText").textContent = "Reconnecting"; };
 }

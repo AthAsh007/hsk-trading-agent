@@ -110,6 +110,10 @@ export class Portfolio {
     });
     const unrealized = positions.reduce((a, p) => a + p.unrealized, 0);
     const equity = this.equity(marks);
+    const dayStartTs = this.day ? Date.parse(`${this.day}T00:00:00Z`) : 0;
+    const fee = (f: Fill) => (Number.isFinite(f.feeQuote) ? f.feeQuote : 0);
+    const feesTotal = this.fills.reduce((a, f) => a + fee(f), 0);
+    const feesDay = this.fills.reduce((a, f) => a + (f.ts >= dayStartTs ? fee(f) : 0), 0);
     return {
       quoteSymbol: this.quoteSymbol,
       cash: this.cash,
@@ -121,6 +125,10 @@ export class Portfolio {
       dayPnl: equity - this.dayStartEquity,
       startEquity: this.startEquity,
       totalPnl: equity - this.startEquity,
+      feesDay,
+      feesTotal,
+      tradingDayPnl: equity - this.dayStartEquity + feesDay,
+      tradingPnl: equity - this.startEquity + feesTotal,
     };
   }
 

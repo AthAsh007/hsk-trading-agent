@@ -109,7 +109,7 @@ function stateSummary(deps: ChatDeps): string {
   const s = deps.settings.get();
   const d = deps.desk.lastDecision;
   return JSON.stringify({
-    equity: Number(pv.equity.toFixed(4)), currency: pv.quoteSymbol, dayPnl: Number(pv.dayPnl.toFixed(4)), totalPnl: Number(pv.totalPnl.toFixed(4)),
+    equity: Number(pv.equity.toFixed(4)), currency: pv.quoteSymbol, dayPnlBeforeFees: Number(pv.tradingDayPnl.toFixed(4)), totalPnlBeforeFees: Number(pv.tradingPnl.toFixed(4)), feesPaid: Number(pv.feesTotal.toFixed(4)), netPnlAfterFees: Number(pv.totalPnl.toFixed(4)),
     positions: pv.positions.map((p) => ({ id: p.marketId, qty: Number(p.qty.toPrecision(5)), unrealizedPct: Number(p.unrealizedPct.toFixed(2)) })),
     riskLevel: s.riskLevel, maxTrade: s.maxTradeQuote, paused: s.paused, markets: deps.marketIds,
     lastDecision: d ? { analyst: `${d.proposal.action} ${d.proposal.marketId ?? ""}: ${d.proposal.reason}`, riskOfficer: d.review ? `${d.review.verdict}: ${d.review.reason}` : null, outcome: d.outcome } : null,
@@ -165,8 +165,8 @@ async function run(i: ChatIntent, deps: ChatDeps, lang: Lang, by: string, role: 
     case "status":
     case "pnl": {
       const head = ko
-        ? `자산 ${fmt(pv.equity)} ${cur} | 오늘 ${fmt(pv.dayPnl)} | 누적 ${fmt(pv.totalPnl)} (실현 ${fmt(pv.realized)}, 미실현 ${fmt(pv.unrealized)})`
-        : `Equity ${fmt(pv.equity)} ${cur} | today ${fmt(pv.dayPnl)} | total ${fmt(pv.totalPnl)} (realized ${fmt(pv.realized)}, unrealized ${fmt(pv.unrealized)})`;
+        ? `자산 ${fmt(pv.equity)} ${cur} | 거래 손익(수수료 제외) 오늘 ${fmt(pv.tradingDayPnl)}, 누적 ${fmt(pv.tradingPnl)} | 수수료 ${fmt(pv.feesTotal)} | 수수료 포함 순손익 ${fmt(pv.totalPnl)}`
+        : `Equity ${fmt(pv.equity)} ${cur} | trading P&L before fees: today ${fmt(pv.tradingDayPnl)}, total ${fmt(pv.tradingPnl)} | fees paid ${fmt(pv.feesTotal)} | net after fees ${fmt(pv.totalPnl)}`;
       if (i.command === "pnl") return head;
       const st = s.killSwitch ? (ko ? "긴급정지" : "KILL SWITCH ON") : s.paused ? (ko ? "정지됨" : `paused${s.pauseReason ? ` (${s.pauseReason})` : ""}`) : ko ? "운영 중" : "running";
       return `${head}\n${ko ? "상태" : "Desk"}: ${st} | ${ko ? "리스크" : "risk"} ${s.riskLevel} | ${ko ? "1회 최대" : "max trade"} ${fmt(s.maxTradeQuote)} | ${ko ? "주기" : "every"} ${s.decisionIntervalSec}s | ${ko ? "자산" : "assets"} ${s.targets.join(",")}`;

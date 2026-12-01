@@ -37,8 +37,10 @@ export function checkOrder(order: Order, c: RiskContext): RiskCheck {
   if (c.now - c.snapshot.ts > c.maxPriceAgeMs) return block("stale_price", `price is ${Math.round((c.now - c.snapshot.ts) / 1000)}s old`);
 
   // 4. Daily loss stop. Pauses the desk; exits still allowed.
-  if (c.portfolio.dayPnl <= -s.dailyLossLimitQuote && !exitOnly) {
-    return block("daily_loss", `day P&L ${c.portfolio.dayPnl.toFixed(2)} hit the ${s.dailyLossLimitQuote} loss limit`, "daily loss limit reached");
+  // Before fees: the stop is for losing trades. Fees are shown on their own and are bounded by trades per hour.
+  const dayLoss = c.portfolio.tradingDayPnl ?? c.portfolio.dayPnl;
+  if (dayLoss <= -s.dailyLossLimitQuote && !exitOnly) {
+    return block("daily_loss", `day trading P&L ${dayLoss.toFixed(2)} (before fees) hit the ${s.dailyLossLimitQuote} loss limit`, "daily loss limit reached");
   }
 
   // 5. Paused desk: no new risk.

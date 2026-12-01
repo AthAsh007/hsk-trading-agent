@@ -103,7 +103,8 @@ export function snapshotState(d: ServerDeps, role: Role = "public") {
     series: Object.fromEntries(d.config.markets.map((m) => [m.id, d.feed.series(m.id, 240)])),
     equityHistory: d.desk.equityHistory.slice(-480),
     fills: d.desk.portfolio.fills.slice(-50).reverse(),
-    events: d.desk.events.slice(-80),
+    events: d.desk.events.slice(-300),
+    seats: d.desk.seats,
     journal: { entries: d.journal.length, head: d.journal.head },
   };
 }
@@ -131,6 +132,18 @@ export function startServer(d: ServerDeps): Server & { broadcast: (type: string,
       if (req.method === "GET" && url.pathname === "/api/state") {
         if (role === "public" && !readLimit.allow(ip)) return send(res, 429, { error: "too many requests" });
         return send(res, 200, snapshotState(d, role));
+      }
+      // Older desk rounds, for "Load older rounds": events from rounds before `before`, up to `rounds` rounds.
+      if (req.method === "GET" && url.pathname === "/api/history") {
+        if (role === "public" && !readLimit.allow(ip)) return send(res, 429, { error: "too many requests" });
+        const before = Number(url.searchParams.get("before")) || Infinity;
+        const want = Math.min(200, Math.max(1, Number(url.searchParams.get("rounds")) || 100));
+        const older = d.desk.events.filter((e) => (e.round ?? 0) < before);
+        const rounds = [...new Set(older.map((e) => e.round ?? 0))].sort((a, b) => b - a).slice(0, want);
+        const keep = new Set(rounds);
+        const events = older.filter((e) => keep.has(e.round ?? 0));
+        const oldest = rounds.length ? Math.min(...rounds) : 0;
+        return send(res, 200, { events, more: d.desk.events.some((e) => (e.round ?? 0) < oldest) });
       }
       if (req.method === "GET" && url.pathname === "/api/events") {
         const mine = perIp.get(ip) ?? 0;

@@ -66,6 +66,7 @@ async function main(): Promise<void> {
   const bot = config.telegramToken ? new TelegramBot(config.telegramToken, config.telegramAllowed, { ...chatDeps }) : undefined;
   bot?.start();
 
+  desk.on("status", (st) => server.broadcast("status", st));
   desk.on("event", (e) => {
     server.broadcast("desk", e);
     bot?.notify(e, desk.portfolio.quoteSymbol);

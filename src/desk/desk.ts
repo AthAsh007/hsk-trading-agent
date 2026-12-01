@@ -32,6 +32,11 @@ export const GAS_DRIFT_MAX = 0.005;
 
 const shortErr = (err: unknown) => String((err as Error)?.message ?? err).slice(0, 120);
 
+export type Seat = "analyst" | "officer" | "engine" | "executor";
+
+/** Desk events kept in memory (the journal keeps all of them). */
+const EVENTS_KEPT = 20_000;
+
 export class Desk extends EventEmitter {
   readonly portfolio = new Portfolio();
   private round = 0;
@@ -40,6 +45,17 @@ export class Desk extends EventEmitter {
   private running = false;
   private outcomes: string[] = [];
   readonly events: (DeskEvent & { ts: number })[] = [];
+  /** Live seat status for the dashboard avatars. Not journaled: it is a view of what is running right now. */
+  readonly seats: Record<Seat, { state: "idle" | "thinking"; since: number }> = {
+    analyst: { state: "idle", since: 0 },
+    officer: { state: "idle", since: 0 },
+    engine: { state: "idle", since: 0 },
+    executor: { state: "idle", since: 0 },
+  };
+  private seat(seat: Seat, state: "idle" | "thinking"): void {
+    this.seats[seat] = { state, since: this.now() };
+    this.emit("status", { seat, state, ts: this.now() });
+  }
   readonly equityHistory: { ts: number; equity: number }[] = [];
   lastDecision?: { proposal: Proposal; review?: RiskReview; outcome: string; ts: number };
 
@@ -64,6 +80,14 @@ export class Desk extends EventEmitter {
   /** Rebuild the portfolio from the journal, or write the opening balances if the journal is new. */
   async restore(): Promise<void> {
     const j = this.d.journal;
+    // Every past round (proposals, reviews, blocks, orders, fills, notes) comes back after a restart,
+    // and round numbers carry on from the last one instead of starting at 1 again.
+    for (const e of j.entries("desk")) {
+      const ev = { ...(e.data as DeskEvent), ts: e.ts };
+      this.events.push(ev);
+      if (typeof ev.round === "number" && ev.round > this.round) this.round = ev.round;
+    }
+    if (this.events.length > EVENTS_KEPT) this.events.splice(0, this.events.length - EVENTS_KEPT);
     const init = j.entries("init")[0];
     if (init) {
       const data = init.data as InitData & { mode: string };
@@ -159,7 +183,7 @@ export class Desk extends EventEmitter {
   private emitEvent(e: DeskEvent): void {
     const ev = { ...e, ts: this.now() };
     this.events.push(ev);
-    if (this.events.length > 500) this.events.splice(0, this.events.length - 500);
+    if (this.events.length > EVENTS_KEPT) this.events.splice(0, this.events.length - EVENTS_KEPT);
     this.d.journal.append("desk", e);
     this.emit("event", ev);
   }
@@ -258,7 +282,8 @@ export class Desk extends EventEmitter {
     let proposal: Proposal;
     if (llm.enabled) {
       try {
-        proposal = { ...(await llmAnalyst(llm, undefined, ctx, s.targets)), model: llm.lastModel };
+        this.seat("analyst", "thinking");
+        proposal = { ...(await llmAnalyst(llm, undefined, ctx, s.targets).finally(() => this.seat("analyst", "idle"))), model: llm.lastModel };
       } catch (err) {
         // Every model failed (no capacity, no credits, timeout): the rule-based analyst takes this round.
         const r = rulesAnalyst(views, pv, s);
@@ -286,7 +311,8 @@ export class Desk extends EventEmitter {
     let review: RiskReview;
     if (this.d.llm.enabled) {
       try {
-        review = { ...(await llmRiskOfficer(this.d.llm, this.d.config.riskModel, deskContext(views, pv, s, this.outcomes), proposal)), model: this.d.llm.lastModel };
+        this.seat("officer", "thinking");
+        review = { ...(await llmRiskOfficer(this.d.llm, this.d.config.riskModel, deskContext(views, pv, s, this.outcomes), proposal).finally(() => this.seat("officer", "idle"))), model: this.d.llm.lastModel };
       } catch (err) {
         const r = rulesRiskOfficer(proposal, views, pv, s);
         review = { ...r, reason: `${r.reason} (models unavailable: ${shortErr(err)})` };
@@ -342,6 +368,17 @@ export class Desk extends EventEmitter {
 
   /** Executor: deterministic code, no model. Builds the order, gets a fresh quote, runs the risk engine, trades. */
   private async execute(p: Proposal, round: number, riskReducing: boolean, review?: RiskReview): Promise<string> {
+    if (p.action === "hold") return "nothing to do";
+    this.seat("engine", "thinking");
+    try {
+      return await this.executeInner(p, round, riskReducing, review);
+    } finally {
+      this.seat("engine", "idle");
+      this.seat("executor", "idle");
+    }
+  }
+
+  private async executeInner(p: Proposal, round: number, riskReducing: boolean, review?: RiskReview): Promise<string> {
     const market = this.d.feed.market(p.marketId ?? "");
     const view = market && this.d.feed.view(market.id);
     if (!market || !view || p.action === "hold") return "nothing to do";
@@ -402,6 +439,8 @@ export class Desk extends EventEmitter {
     }
 
     const minOut = minOutFrom(quote.amountOut, s.maxSlippageBps);
+    this.seat("engine", "idle");
+    this.seat("executor", "thinking");
     this.emitEvent({ type: "order", round, order, quote, minOut });
 
     let fill: Fill;

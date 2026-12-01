@@ -73,6 +73,12 @@ export interface PortfolioView {
   dayPnl: number;
   startEquity: number;
   totalPnl: number;
+  /** Pool fees paid, in quote units: today (UTC) and since the start. They are already inside dayPnl/totalPnl. */
+  feesDay: number;
+  feesTotal: number;
+  /** Profit before fees: what the trading decisions made. The daily loss stop uses tradingDayPnl. */
+  tradingDayPnl: number;
+  tradingPnl: number;
 }
 
 /** Runtime settings the chat can change, always clamped to the hard ceilings. */

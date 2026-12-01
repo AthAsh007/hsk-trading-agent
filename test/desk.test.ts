@@ -189,3 +189,33 @@ test("visitor suggestion: an officer veto still stops it", async () => {
   assert.match(out, /vetoed/);
   assert.equal(journal.entries("fill").length, 0);
 });
+
+test("fees are counted on their own: trading P&L before fees excludes them, net P&L includes them", async () => {
+  const { feed, desk } = setup();
+  await feed.pollOnce();
+  await desk.restore();
+  await desk.chatOrder("buy", "HSK", 20);
+  const v = desk.view();
+  assert.ok(v.feesTotal > 0 && v.feesDay === v.feesTotal);
+  assert.ok(Math.abs(v.tradingPnl - (v.totalPnl + v.feesTotal)) < 1e-9);
+  assert.ok(Math.abs(v.tradingPnl) < 1e-3, `right after a buy at the mark, trading P&L is ~0, got ${v.tradingPnl}`);
+  assert.ok(v.totalPnl < 0, "net P&L still shows the fee");
+});
+
+test("desk rounds survive a restart and round numbers carry on", async () => {
+  const a = setup();
+  await a.feed.pollOnce();
+  await a.desk.restore();
+  await a.desk.runNow();
+  await a.desk.chatOrder("buy", "HSK", 10);
+  const lastRound = Math.max(...a.desk.events.map((e) => e.round ?? 0));
+  const n = a.desk.events.length;
+  // A second desk on the same data folder, as after a redeploy.
+  const journal = new Journal(join(a.dir, "journal.jsonl"));
+  const settings = new SettingsStore(join(a.dir, "settings.json"), a.config.ceilings, a.config.defaultTargets, a.config.markets.map((m) => m.id));
+  const b = new Desk({ config: a.config, feed: a.feed, reader: a.reader, journal, settings, llm: noLlm });
+  await b.restore();
+  assert.ok(b.events.length >= n);
+  await b.runNow();
+  assert.equal(Math.max(...b.events.map((e) => e.round ?? 0)), lastRound + 1);
+});

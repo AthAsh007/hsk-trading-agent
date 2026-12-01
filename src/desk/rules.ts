@@ -104,7 +104,8 @@ export function rulesRiskOfficer(prop: Proposal, views: MarketView[], p: Portfol
     allowed /= 2;
     notes.push(`volatility ${vol.toFixed(2)}% per sample is high, halving`);
   }
-  if (p.dayPnl < 0 && Math.abs(p.dayPnl) > s.dailyLossLimitQuote * 0.5) {
+  const dayLoss = p.tradingDayPnl ?? p.dayPnl;
+  if (dayLoss < 0 && Math.abs(dayLoss) > s.dailyLossLimitQuote * 0.5) {
     allowed /= 2;
     notes.push("already lost half the daily limit, halving");
   }

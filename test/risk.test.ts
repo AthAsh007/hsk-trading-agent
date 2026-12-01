@@ -14,7 +14,7 @@ function settings(patch: Partial<Settings> = {}): Settings {
   return { ...presetSettings("high", ceilings, ["HSK", "ETH"]), cooldownSec: 60, ...patch };
 }
 function portfolio(patch: Partial<PortfolioView> = {}): PortfolioView {
-  return { quoteSymbol: "USDT", cash: 1000, positions: [], equity: 1000, realized: 0, unrealized: 0, dayStartEquity: 1000, dayPnl: 0, startEquity: 1000, totalPnl: 0, ...patch };
+  return { quoteSymbol: "USDT", cash: 1000, positions: [], equity: 1000, realized: 0, unrealized: 0, dayStartEquity: 1000, dayPnl: 0, startEquity: 1000, totalPnl: 0, feesDay: 0, feesTotal: 0, tradingDayPnl: patch.dayPnl ?? 0, tradingPnl: patch.totalPnl ?? 0, ...patch };
 }
 function held(qty: number, avg: number, mark: number) {
   return { marketId: "HSK", qty, avgCost: avg, mark, value: qty * mark, unrealized: (mark - avg) * qty, unrealizedPct: ((mark - avg) / avg) * 100 };
