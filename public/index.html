@@ -34,7 +34,7 @@
   .pos { color: var(--green); } .neg { color: var(--red); }
 
   /* header */
-  header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px); background: #09090bd9; border-bottom: 1px solid var(--line); }
+  header { position: sticky; top: 0; z-index: 20; background: #09090bf5; border-bottom: 1px solid var(--line); }
   .bar { max-width: 1400px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 20px; }
   .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .logo { width: 36px; height: 36px; flex: none; display: grid; place-items: center; }
@@ -200,7 +200,7 @@
   main > section { scroll-margin-top: calc(var(--hh, 60px) + 56px); }
 
   /* Section nav: a sticky row under the header on small screens, a floating text rail on the left on wide ones. */
-  .nav { position: sticky; top: var(--hh, 60px); z-index: 19; background: #09090bd9; backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .nav { position: sticky; top: var(--hh, 60px); z-index: 19; background: #09090bf5; border-bottom: 1px solid var(--line); }
   .nav-in { position: relative; max-width: 1400px; margin: 0 auto; padding: 0 14px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
   .nav-in::-webkit-scrollbar { display: none; }
   .nav a { position: relative; flex: none; padding: 10px 10px 11px; color: var(--muted); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; border-radius: 8px 8px 0 0; }
@@ -248,7 +248,7 @@
   .idle { color: var(--amber); font-size: 12px; margin-top: 2px; }
 
   /* ---- depth: a faint ledger grid and one crimson glow behind the header ---- */
-  body { background-image: radial-gradient(700px 260px at 0% -40px, #dc205622, transparent 70%), linear-gradient(#ffffff05 1px, transparent 1px), linear-gradient(90deg, #ffffff05 1px, transparent 1px); background-size: auto, 32px 32px, 32px 32px; background-attachment: fixed; }
+  body { background-image: radial-gradient(700px 260px at 0% -40px, #dc205622, transparent 70%), linear-gradient(#ffffff05 1px, transparent 1px), linear-gradient(90deg, #ffffff05 1px, transparent 1px); background-size: auto, 32px 32px, 32px 32px; }
   .card { transition: border-color .2s, transform .2s; }
   .card:hover { border-color: var(--line2); }
 
@@ -262,7 +262,7 @@
 
   /* ---- live ticker under the header ---- */
   .ticker { border-top: 1px solid var(--line); overflow: hidden; white-space: nowrap; font: 12px var(--mono); color: var(--muted); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
-  .ticker-in { display: inline-flex; gap: 36px; padding: 6px 0; animation: tick 40s linear infinite; }
+  .ticker-in { display: inline-flex; gap: 36px; padding: 6px 0; animation: tick 40s linear infinite; will-change: transform; }
   .ticker:hover .ticker-in { animation-play-state: paused; }
   .ticker b { color: var(--text); font-weight: 500; margin-right: 8px; }
   .ticker .tk { display: inline-flex; gap: 8px; align-items: baseline; }
@@ -273,7 +273,7 @@
   .bot { position: relative; display: grid; grid-template-columns: 96px 1fr; gap: 8px 12px; align-items: center; align-content: start; padding: 50px 12px 12px; border: 1px solid var(--line); border-radius: 8px; background: radial-gradient(120px 90px at 50px 100%, color-mix(in srgb, var(--c) 14%, transparent), transparent 70%), var(--bg); min-height: 186px; }
   .bot .av { position: relative; width: 96px; height: 120px; }
   .bot .av svg { width: 96px; height: 120px; display: block; overflow: visible; transform-origin: 50% 100%; }
-  .bot.thinking { border-color: color-mix(in srgb, var(--c) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 20%, transparent), 0 8px 30px -12px var(--c); }
+  .bot.thinking { border-color: color-mix(in srgb, var(--c) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 20%, transparent); }
   .bot.thinking .av svg { animation: bob 1.2s ease-in-out infinite; }
   .bot .name { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 6px; }
   .bot .state { font: 11px var(--mono); color: var(--faint); margin-top: 1px; }
@@ -472,6 +472,16 @@
 <div id="tip" role="tooltip"></div>
 
 <script>
+/* Every section is rendered from a string. Writing identical markup still makes the browser rebuild and
+   re-lay out that part of the page, which is what made updates stutter, so identical writes are skipped. */
+(() => {
+  const d = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  Object.defineProperty(Element.prototype, "innerHTML", {
+    configurable: true,
+    get() { return d.get.call(this); },
+    set(v) { v = String(v); if (v !== "" && this.__html === v) return; this.__html = v; d.set.call(this, v); },
+  });
+})();
 const params = new URLSearchParams(location.search);
 const token = params.get("token") || "";
 const withToken = (u) => token ? u + (u.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token) : u;
@@ -791,9 +801,11 @@ async function loadOlder() {
     const j = await r.json();
     addEvents(j.events); historyMore = !!j.more;
     renderRounds();
-  } catch {} finally { $("older").disabled = false; $("older").textContent = "Load older rounds"; }
+  } catch {} finally { $("older").disabled = false; }
 }
-$("older").onclick = loadOlder;
+$("older").onclick = () => { if ($("older").dataset.mode === "local") { blocksShown += 40; renderRounds(); } else loadOlder(); };
+// A folded group of holds is filled in only when someone opens it.
+$("rounds").addEventListener("toggle", (e) => { if (e.target.matches?.("details.round") && e.target.open) renderRounds(); }, true);
 
 /* ---------- markets ---------- */
 function marketCard(m, series, st, cur) {
@@ -962,9 +974,10 @@ function outcome(list, cur) {
   if (props.length) return ["pending", "In review"];
   return ["hold", "Note"];
 }
+let blocksShown = 40;
 function renderRounds() {
   const minRound = events.reduce((m, e) => Math.min(m, e.round ?? Infinity), Infinity);
-  $("older").style.display = historyMore && isFinite(minRound) && minRound > 1 ? "" : "none";
+  const canLoad = historyMore && isFinite(minRound) && minRound > 1;
   if (state) renderFloor();
   const cur = state?.portfolio.quoteSymbol || "";
   const groups = new Map();
@@ -983,13 +996,18 @@ function renderRounds() {
     return `<div class="round"><div class="round-h"><span class="out ${c}">${label}</span><span class="t">Round ${k} · ${hhmm(ts)}</span></div>${list.map((e) => eventSeat(e, cur)).join("")}</div>`;
   };
   const wasOpen = new Set([...document.querySelectorAll("#rounds details[open]")].map((d) => d.dataset.k));
-  $("rounds").innerHTML = blocks.length ? blocks.map((b) => {
+  const visible = blocks.slice(0, blocksShown);
+  const hiddenLocal = blocks.length - visible.length;
+  $("rounds").innerHTML = visible.length ? visible.map((b) => {
     if (b.keys.length === 1) return one(b.keys[0]);
     const newest = groups.get(b.keys[0]), oldest = groups.get(b.keys[b.keys.length - 1]);
     const why = newest.find((e) => e.type === "proposal")?.proposal.reason || "";
     return `<details class="round" data-k="${b.keys[b.keys.length - 1]}"${wasOpen.has(String(b.keys[b.keys.length - 1])) ? " open" : ""}><summary class="round-h"><span class="out hold">Held × ${b.keys.length}</span><span class="t">Rounds ${b.keys[b.keys.length - 1]}–${b.keys[0]} · ${hhmm(oldest[0].ts)}–${hhmm(newest[newest.length - 1].ts)}</span></summary>
-      <div class="runwhy">Latest reason: ${esc(why)}</div>${b.keys.map((k) => one(k)).join("")}</details>`;
+      <div class="runwhy">Latest reason: ${esc(why)}</div>${wasOpen.has(String(b.keys[b.keys.length - 1])) ? b.keys.map((k) => one(k)).join("") : ""}</details>`;
   }).join("") : `<div class="empty" style="height:160px">No rounds yet. The first one starts within a minute of the desk starting.</div>`;
+  $("older").style.display = hiddenLocal > 0 || canLoad ? "" : "none";
+  $("older").textContent = hiddenLocal > 0 ? `Show older rounds (${hiddenLocal} more)` : "Load older rounds";
+  $("older").dataset.mode = hiddenLocal > 0 ? "local" : "server";
   const counts = { trade: 0, hold: 0, veto: 0, blocked: 0 };
   keys.forEach((k) => { const c = outcome(groups.get(k), cur)[0]; if (c in counts) counts[c]++; });
   $("roundNote").textContent = keys.length ? `last ${keys.length}: ${counts.trade} traded, ${counts.hold} held, ${counts.veto + counts.blocked} stopped` : "";
@@ -1078,6 +1096,17 @@ $("ownerBtn").onclick = () => {
 
 /* ---------- data ---------- */
 let pending = false;
+let refreshTimer = null;
+function requestRefresh(delay = 1500) {
+  if (refreshTimer) return;
+  refreshTimer = setTimeout(() => { refreshTimer = null; refresh(); }, delay);
+}
+let roundsQueued = false;
+function requestRounds() {
+  if (roundsQueued) return;
+  roundsQueued = true;
+  requestAnimationFrame(() => { roundsQueued = false; renderRounds(); });
+}
 async function refresh() {
   if (pending) return; pending = true;
   try { const r = await fetch(withToken("/api/state"), { headers }); if (r.ok) render(await r.json()); } catch {} finally { pending = false; }
@@ -1086,8 +1115,8 @@ function connect() {
   const es = new EventSource(withToken("/api/events"));
   es.addEventListener("state", (m) => { const d = JSON.parse(m.data); if (d) { addEvents(d.events); render(d); renderRounds(); } else refresh(); });
   es.addEventListener("status", (m) => { const st = JSON.parse(m.data); if (state) { state.seats = { ...(state.seats || {}), [st.seat]: { state: st.state, since: st.ts } }; renderFloor(); } });
-  es.addEventListener("tick", () => refresh());
-  es.addEventListener("desk", (m) => { addEvents([JSON.parse(m.data)]); renderRounds(); refresh(); });
+  es.addEventListener("tick", () => requestRefresh(2500));
+  es.addEventListener("desk", (m) => { addEvents([JSON.parse(m.data)]); requestRounds(); requestRefresh(800); });
   es.onopen = () => { if (state) render(state); };
   es.onerror = () => { $("status").className = "pill warn"; $("statusText").textContent = "Reconnecting"; };
 }
