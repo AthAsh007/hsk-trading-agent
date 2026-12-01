@@ -56,7 +56,8 @@ export class Desk extends EventEmitter {
     this.seats[seat] = { state, since: this.now() };
     this.emit("status", { seat, state, ts: this.now() });
   }
-  readonly equityHistory: { ts: number; equity: number }[] = [];
+  /** Equity samples for the chart, with fees paid so far, so the chart can show value before fees. */
+  readonly equityHistory: { ts: number; equity: number; fees: number }[] = [];
   lastDecision?: { proposal: Proposal; review?: RiskReview; outcome: string; ts: number };
 
   constructor(readonly d: DeskDeps) {
@@ -250,7 +251,8 @@ export class Desk extends EventEmitter {
     const t = this.now();
     const last = this.equityHistory[this.equityHistory.length - 1];
     if (!last || t - last.ts >= 10_000) {
-      this.equityHistory.push({ ts: t, equity: this.view().equity });
+      const v = this.view();
+      this.equityHistory.push({ ts: t, equity: v.equity, fees: v.feesTotal });
       if (this.equityHistory.length > 2_000) this.equityHistory.shift();
     }
     const s = this.d.settings.get();

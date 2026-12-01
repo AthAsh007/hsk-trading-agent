@@ -356,7 +356,7 @@
 <nav class="nav" id="nav" aria-label="Sections">
     <div class="nav-in">
       <a href="#overview" class="on">Overview</a>
-      <a href="#chart">Equity chart</a>
+      <a href="#chart">Value chart</a>
       <a href="#limits-sec">Risk limits</a>
       <a href="#markets-sec">Markets</a>
       <a href="#rounds-sec">Desk rounds</a>
@@ -420,7 +420,7 @@
   </div>
 
   <section class="card s8 eqcard" id="chart">
-    <div class="ch"><h2>Equity over time <button class="i" type="button" data-tip="Total value of the desk, sampled every few seconds. The dashed line is the starting value: above it is profit, below it is loss. Hover the chart to read any point.">i</button></h2><span class="note" id="eqNote"></span></div>
+    <div class="ch"><h2>Value over time, before fees <button class="i" type="button" data-tip="Total value of the desk with pool fees added back, sampled every few seconds, so the line moves only with trading results. Fees paid are in their own box. The dashed line is the starting value. Hover the chart to read any point.">i</button></h2><span class="note" id="eqNote"></span></div>
     <div class="chart" id="eqbox">
       <svg id="eqchart" viewBox="0 0 800 210" preserveAspectRatio="none"></svg>
       <div class="ylab" id="eqHi" style="top:0"></div><div class="ylab" id="eqLo" style="top:100%"></div>
@@ -664,7 +664,8 @@ function render(s) {
   $("positions").tBodies[0].innerHTML = p.positions.length ? sorted("positions", p.positions).map((x) => `<tr><td>${esc(x.marketId)}</td><td class="r">${sig(x.qty)}</td><td class="r">${sig(x.avgCost)}</td><td class="r">${sig(x.mark)}</td><td class="r">${fmt(x.value)}</td><td class="r"><span class="${cls(x.unrealized)}">${signed(x.unrealized)}</span> <span class="muted">${pct(x.unrealizedPct)}</span></td></tr>`).join("") : `<tr><td colspan="6" class="none">No open positions. The desk is fully in ${esc(cur)}.</td></tr>`;
   $("fills").tBodies[0].innerHTML = s.fills.length ? sorted("fills", s.fills).map((f) => `<tr><td>${hhmm(f.ts)}</td><td><span class="side ${f.side === "buy" ? "buy" : "sell"}">${esc(f.side)}</span></td><td>${esc(f.marketId)}</td><td class="r">${sig(f.baseQty)}</td><td class="r">${sig(f.price, 6)}</td><td class="r">${fmt(f.quoteQty)}</td><td>${f.txHash ? `<a target="_blank" rel="noopener" href="${esc(s.explorer)}/tx/${esc(f.txHash)}">${esc(f.txHash.slice(0, 10))}…</a>` : `<span class="muted" data-tip="Simulated trade, no transaction.">paper</span>`}</td></tr>`).join("") : `<tr><td colspan="7" class="none">No trades yet. The desk only trades when the analyst, the risk officer and every risk rule agree.</td></tr>`;
 
-  drawEquity(s.equityHistory, p.startEquity, cur);
+  // Value before fees: fees are a cost of trading with their own box, so they do not pull the line down.
+  drawEquity((s.equityHistory || []).map((x) => ({ ts: x.ts, equity: x.equity + (x.fees ?? 0) })), p.startEquity, cur);
   tickNext();
 }
 
