@@ -26,7 +26,7 @@ export interface DeskDeps {
 
 /** Pause reason set by the daily loss rule; only this kind of pause lifts by itself at the next UTC day. */
 export const DAILY_LOSS_PAUSE = "daily loss limit reached";
-export const VISITOR_COOLDOWN_MS = 3 * 60_000;
+export const VISITOR_COOLDOWN_MS = 30_000;
 /** A drop in WHSK cash up to this size (HSK) between two wallet checks is treated as gas; anything larger is a withdrawal. */
 export const GAS_DRIFT_MAX = 0.005;
 
@@ -343,7 +343,7 @@ export class Desk extends EventEmitter {
   visitorSuggestion(side: "buy" | "sell", marketId: string, sizeQuote: number): Promise<string> {
     return this.exclusive(async () => {
       const wait = this.lastVisitorTs + VISITOR_COOLDOWN_MS - this.now();
-      if (wait > 0) return `The desk takes one visitor suggestion every ${VISITOR_COOLDOWN_MS / 60_000} minutes. Try again in ${Math.ceil(wait / 1000)} s.`;
+      if (wait > 0) return `The desk takes one visitor suggestion every ${VISITOR_COOLDOWN_MS / 1000} seconds. Try again in ${Math.ceil(wait / 1000)} s.`;
       this.lastVisitorTs = this.now();
       const cap = this.d.settings.get().maxTradeQuote * 0.5;
       const size = Math.min(sizeQuote, cap);
